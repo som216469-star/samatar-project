@@ -152,7 +152,7 @@ The current Phase 2 branch adds a web-only, feature-flagged route at `/auth-poc`
 
 Create a Clerk application in the Clerk Dashboard and configure its allowed development/production origins. Then add the keys directly to the appropriate secret stores (local ignored environment file and Render environment settings):
 
-- `VITE_CLERK_PUBLISHABLE_KEY` — browser/mobile public key.
+- `VITE_CLERK_PUBLISHABLE_KEY` — browser public key. The server mirrors it into `CLERK_PUBLISHABLE_KEY` for the Express SDK when the server alias is not set.
 - `CLERK_SECRET_KEY` — server-only secret; never commit or paste into source files.\n- `VITE_CLERK_AUTH_POC_ENABLED=true` and `CLERK_AUTH_POC_ENABLED=true` — enable the local web-only proof of concept; do not set these on production.
 - Clerk application domain / issuer information as required by the selected SDK configuration.
 

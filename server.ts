@@ -61,6 +61,15 @@ function sanitizeEnvValue(val: string | undefined): string {
   return clean;
 }
 
+// The browser uses VITE_CLERK_PUBLISHABLE_KEY. Clerk's Express SDK reads
+// CLERK_PUBLISHABLE_KEY, so mirror the same public key server-side if omitted.
+if (
+  !sanitizeEnvValue(process.env.CLERK_PUBLISHABLE_KEY) &&
+  sanitizeEnvValue(process.env.VITE_CLERK_PUBLISHABLE_KEY)
+) {
+  process.env.CLERK_PUBLISHABLE_KEY = sanitizeEnvValue(process.env.VITE_CLERK_PUBLISHABLE_KEY);
+}
+
 function parseSupabaseUrl(url: string | undefined): string {
   let clean = sanitizeEnvValue(url);
   if (!clean) return "";
@@ -97,8 +106,11 @@ app.use(
       res.status(404).json({ error: "Clerk authentication proof of concept is disabled." });
       return;
     }
-    if (!sanitizeEnvValue(process.env.CLERK_SECRET_KEY)) {
-      res.status(503).json({ error: "Clerk POC server key is not configured." });
+    if (
+      !sanitizeEnvValue(process.env.CLERK_SECRET_KEY) ||
+      !sanitizeEnvValue(process.env.CLERK_PUBLISHABLE_KEY)
+    ) {
+      res.status(503).json({ error: "Clerk POC server keys are not configured." });
       return;
     }
     next();

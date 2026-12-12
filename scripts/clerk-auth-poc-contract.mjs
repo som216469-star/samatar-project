@@ -27,12 +27,15 @@ assert.doesNotMatch(poc, /CLERK_SECRET_KEY|sk_test_/i, 'Server secret must never
 assert.match(server, /import \{ clerkMiddleware, getAuth \} from "@clerk\/express"/);
 assert.match(server, /process\.env\.CLERK_AUTH_POC_ENABLED !== "true"/);
 assert.match(server, /process\.env\.CLERK_SECRET_KEY/);
+assert.match(server, /process\.env\.CLERK_PUBLISHABLE_KEY/);
+assert.match(server, /process\.env\.VITE_CLERK_PUBLISHABLE_KEY/);
 assert.match(server, /app\.use\([\s\S]*?\/api\/auth\/clerk-poc[\s\S]*?clerkMiddleware\(\)/);
 assert.match(server, /app\.post\("\/api\/auth\/clerk-poc\/verify"/);
 assert.match(server, /auth\.isAuthenticated/);
 assert.match(server, /app\.post\("\/api\/auth\/login"/, 'Legacy Quantora login must remain available');
 
 assert.match(envExample, /VITE_CLERK_PUBLISHABLE_KEY/);
+assert.match(envExample, /CLERK_PUBLISHABLE_KEY/);
 assert.match(envExample, /CLERK_SECRET_KEY/);
 assert.match(envExample, /VITE_CLERK_AUTH_POC_ENABLED=false/);
 assert.match(envExample, /CLERK_AUTH_POC_ENABLED=false/);
