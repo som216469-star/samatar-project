@@ -46,6 +46,6 @@ assert.ok(
 );
 
 const gitignore = read('.gitignore');
-assert.match(gitignore, /^\\.env\\*/m, 'Local environment files must remain ignored');
+assert.ok(gitignore.split(/\r?\n/).includes('.env*'), 'Local environment files must remain ignored');
 
 console.log('Clerk auth POC contract passed.');
