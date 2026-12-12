@@ -165,13 +165,21 @@ function ClerkAuthPOCContent({
           </div>
         </a>
 
-        <a
-          href="/"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] transition"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Quantora Home</span>
-        </a>
+        <div className="flex items-center gap-2 shrink-0">
+          <a
+            href="/auth-poc/sign-up"
+            className="inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-brand)] px-3 py-2 text-xs font-bold text-[var(--color-text-inverse)] hover:bg-[var(--color-brand-hover)] transition"
+          >
+            Samee akoon · Sign Up
+          </a>
+          <a
+            href="/"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Quantora Home</span>
+          </a>
+        </div>
       </header>
 
       <ClerkLoading>
@@ -356,30 +364,30 @@ function ClerkAuthPOCContent({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('/auth-poc')}
-                    className={`rounded-[var(--radius-sm)] px-3 py-2 text-xs font-semibold border transition cursor-pointer ${
+                <nav aria-label="Doorashada gelitaanka" className="grid grid-cols-2 gap-2 pt-1">
+                  <a
+                    href="/auth-poc"
+                    aria-current={!signUpRoute ? 'page' : undefined}
+                    className={`inline-flex items-center justify-center rounded-[var(--radius-sm)] px-3 py-3 text-sm font-bold border transition ${
                       !signUpRoute
                         ? 'border-[var(--color-brand)] bg-[var(--color-brand-soft)] text-[var(--color-brand)]'
                         : 'border-[var(--color-border)] bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
                     }`}
                   >
-                    Sign In (/auth-poc)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('/auth-poc/sign-up')}
-                    className={`rounded-[var(--radius-sm)] px-3 py-2 text-xs font-semibold border transition cursor-pointer ${
+                    Sign In
+                  </a>
+                  <a
+                    href="/auth-poc/sign-up"
+                    aria-current={signUpRoute ? 'page' : undefined}
+                    className={`inline-flex items-center justify-center rounded-[var(--radius-sm)] px-3 py-3 text-sm font-bold border transition ${
                       signUpRoute
                         ? 'border-[var(--color-brand)] bg-[var(--color-brand-soft)] text-[var(--color-brand)]'
-                        : 'border-[var(--color-border)] bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                        : 'border-[var(--color-brand)] bg-[var(--color-brand)] text-[var(--color-text-inverse)] hover:bg-[var(--color-brand-hover)]'
                     }`}
                   >
-                    Sign Up (/sign-up)
-                  </button>
-                </div>
+                    Samee akoon · Sign Up
+                  </a>
+                </nav>
 
                 <ul className="space-y-2 pt-3 border-t border-[var(--color-border)] text-xs text-[var(--color-text-secondary)]">
                   <li>· Web-ka oo keliya (Capacitor mobile ma saamaynayo).</li>
@@ -392,15 +400,13 @@ function ClerkAuthPOCContent({
                 <div className="w-full flex justify-center">
                   {signUpRoute ? (
                     <SignUp
-                      routing="path"
-                      path="/auth-poc/sign-up"
+                      routing="hash"
                       signInUrl="/auth-poc"
                       fallbackRedirectUrl="/auth-poc"
                     />
                   ) : (
                     <SignIn
-                      routing="path"
-                      path="/auth-poc"
+                      routing="hash"
                       signUpUrl="/auth-poc/sign-up"
                       fallbackRedirectUrl="/auth-poc"
                     />
