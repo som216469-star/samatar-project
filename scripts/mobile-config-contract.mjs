@@ -10,13 +10,14 @@ const env = fs.readFileSync(new URL('../.env.mobile', import.meta.url), 'utf8');
 const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const authView = fs.readFileSync(new URL('../src/features/auth/AuthView.tsx', import.meta.url), 'utf8');
 const styles = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+const studentAddView = fs.readFileSync(new URL('../src/features/students/components/StudentAddView.tsx', import.meta.url), 'utf8');
 const appGradle = fs.readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
 const androidManifest = fs.readFileSync(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
 const modalPrimitive = fs.readFileSync(new URL('../src/components/ui/primitives.tsx', import.meta.url), 'utf8');
 
 assert.equal(capacitor.appId, 'com.dugsipro.app');
-assert.match(appGradle, /versionCode 6/, 'launcher artwork update must ship as a higher Android version code');
-assert.match(appGradle, /versionName "1.1.4"/, 'Android release version must change to refresh installed package resources');
+assert.match(appGradle, /versionCode 7/, 'launcher artwork update must ship as a higher Android version code');
+assert.match(appGradle, /versionName "1.1.5"/, 'Android release version must change to refresh installed package resources');
 assert.equal(capacitor.webDir, 'dist-mobile');
 assert.match(packageJson.scripts['build:mobile'], /vite build --mode mobile/);
 assert.match(vite, /outDir: isMobileBuild \? 'dist-mobile' : 'dist'/);
@@ -50,6 +51,9 @@ assert.match(modalPrimitive, /window\.visualViewport/, 'shared modal must track 
 assert.match(modalPrimitive, /--modal-viewport-height/, 'modal must use the keyboard-adjusted viewport height');
 assert.match(modalPrimitive, /isTouchViewport/, 'touch devices must not autofocus inputs and open the keyboard automatically');
 assert.match(modalPrimitive, /flex-1 min-h-0 overflow-y-auto overscroll-contain/, 'modal form content must scroll inside a fixed header/footer layout');
+assert.match(studentAddView, /sm:sticky sm:bottom-3 sm:z-20/, 'student form actions must stay in normal phone flow instead of covering fields above the keyboard');
+assert.match(studentAddView, /flex-col sm:flex-row items-stretch sm:items-center/, 'student form actions must stack full-width on phones');
+assert.match(studentAddView, /paddingBottom: 'calc\(0\.75rem \+ var\(--mobile-safe-bottom, 0px\)\)'/, 'student form actions must respect the mobile bottom safe area');
 assert.match(styles, /mobile-safe-bottom/);
 assert.match(styles, /prefers-reduced-motion/);
 

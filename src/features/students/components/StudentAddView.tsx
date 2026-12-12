@@ -1012,15 +1012,19 @@ export default function StudentAddView({
         </Card>
 
         {/* Bottom Actions */}
-        <div className="sticky bottom-3 z-20 flex flex-col sm:flex-row items-center justify-between gap-3 p-3 sm:p-3.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur-md shadow-2xl shadow-black/10">
-          <Button variant="secondary" size="md" onClick={onCancel}>
+        <div
+          className="relative z-0 flex flex-col sm:sticky sm:bottom-3 sm:z-20 sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 sm:p-3.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] sm:bg-[var(--color-surface)]/95 sm:backdrop-blur-md shadow-sm sm:shadow-2xl sm:shadow-black/10"
+          style={{ paddingBottom: 'calc(0.75rem + var(--mobile-safe-bottom, 0px))' }}
+        >
+          <Button variant="secondary" size="md" className="w-full sm:w-auto" onClick={onCancel}>
             Ka Noqo (Cancel)
           </Button>
 
-          <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto justify-end">
             <Button
               variant="outline"
               size="md"
+              className="w-full sm:w-auto"
               disabled={isSubmitting}
               leftIcon={<Plus className="w-4 h-4" />}
               onClick={(e) => handleSubmit(e as any, true)}
@@ -1032,6 +1036,7 @@ export default function StudentAddView({
               type="submit"
               variant="primary"
               size="md"
+              className="w-full sm:w-auto"
               loading={isSubmitting}
               leftIcon={<Save className="w-4 h-4" />}
             >
