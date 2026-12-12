@@ -484,7 +484,7 @@ export const Modal: React.FC<ModalProps> = ({
       preferred?.focus();
     }, 20);
 
-    const handleDialogFocus = (event: React.FocusEvent<HTMLDivElement>) => {
+    const handleDialogFocus = (event: FocusEvent) => {
       const target = event.target;
       if (!(target instanceof HTMLElement) ||
           !target.matches('input, textarea, select, [contenteditable="true"]')) return;
@@ -533,10 +533,12 @@ export const Modal: React.FC<ModalProps> = ({
     };
 
     window.addEventListener('keydown', handleKeyDown);
+    dialogRef.current?.addEventListener('focusin', handleDialogFocus);
     return () => {
       window.clearTimeout(focusTimer);
       if (focusFrame) window.cancelAnimationFrame(focusFrame);
       window.removeEventListener('keydown', handleKeyDown);
+      dialogRef.current?.removeEventListener('focusin', handleDialogFocus);
       window.removeEventListener('resize', syncVisibleViewport);
       window.removeEventListener('orientationchange', syncVisibleViewport);
       visualViewport?.removeEventListener('resize', syncVisibleViewport);
@@ -572,7 +574,6 @@ export const Modal: React.FC<ModalProps> = ({
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={resolvedSubtitle ? descId : undefined}
-          onFocusCapture={handleDialogFocus}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
