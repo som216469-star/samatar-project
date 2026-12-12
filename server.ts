@@ -2667,7 +2667,7 @@ app.post("/api/auth/login", async (req, res) => {
     }
     clearAuthRateLimit(`login:ip:${req.ip || "unknown"}:`);
     clearAuthRateLimit(`login:account:${req.ip || "unknown"}:${cleanEmail}`);
-    return res.json(authRes);
+    return res.json(authResponseForClient(req, authRes));
   }
 
   return res.status(400).json({ error: "Email ama password ayaa qalad ah." });
