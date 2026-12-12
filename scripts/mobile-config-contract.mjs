@@ -16,8 +16,8 @@ const androidManifest = fs.readFileSync(new URL('../android/app/src/main/Android
 const modalPrimitive = fs.readFileSync(new URL('../src/components/ui/primitives.tsx', import.meta.url), 'utf8');
 
 assert.equal(capacitor.appId, 'com.dugsipro.app');
-assert.match(appGradle, /versionCode 7/, 'launcher artwork update must ship as a higher Android version code');
-assert.match(appGradle, /versionName "1.1.5"/, 'Android release version must change to refresh installed package resources');
+assert.match(appGradle, /versionCode 8/, 'launcher artwork update must ship as a higher Android version code');
+assert.match(appGradle, /versionName "1.1.6"/, 'Android release version must change to refresh installed package resources');
 assert.equal(capacitor.webDir, 'dist-mobile');
 assert.match(packageJson.scripts['build:mobile'], /vite build --mode mobile/);
 assert.match(vite, /outDir: isMobileBuild \? 'dist-mobile' : 'dist'/);
@@ -47,6 +47,9 @@ assert.match(launcherForeground, /M50\.7,50\.9 L53\.9,47\.8 L83\.4,77\.4 L80\.3,
 assert.match(iconGenerator, /without a bright cyan frame/, 'generated app icons must avoid the old cyan frame');
 assert.doesNotMatch(iconGenerator, /isFrameOuter/, 'old bright cyan outer frame logic must be removed');
 assert.match(androidManifest, /android:windowSoftInputMode="adjustResize"/, 'Android WebView must resize above the software keyboard');
+assert.match(modalPrimitive, /const onCloseRef = useRef\(onClose\)/, 'modal close handler must remain current without forcing modal lifecycle restarts');
+assert.match(modalPrimitive, /onCloseRef\.current\(\)/, 'modal keyboard handlers must call the latest close callback through a ref');
+assert.match(modalPrimitive, /\}, \[isOpen\]\);/, 'typing state rerenders must not tear down and recreate the modal focus lifecycle');
 assert.match(modalPrimitive, /window\.visualViewport/, 'shared modal must track the actual visible viewport');
 assert.match(modalPrimitive, /--modal-viewport-height/, 'modal must use the keyboard-adjusted viewport height');
 assert.match(modalPrimitive, /isTouchViewport/, 'touch devices must not autofocus inputs and open the keyboard automatically');
