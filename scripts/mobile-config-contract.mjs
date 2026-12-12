@@ -11,10 +11,12 @@ const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const authView = fs.readFileSync(new URL('../src/features/auth/AuthView.tsx', import.meta.url), 'utf8');
 const styles = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const appGradle = fs.readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
+const androidManifest = fs.readFileSync(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
+const modalPrimitive = fs.readFileSync(new URL('../src/components/ui/primitives.tsx', import.meta.url), 'utf8');
 
 assert.equal(capacitor.appId, 'com.dugsipro.app');
-assert.match(appGradle, /versionCode 5/, 'launcher artwork update must ship as a higher Android version code');
-assert.match(appGradle, /versionName "1.1.3"/, 'Android release version must change to refresh installed package resources');
+assert.match(appGradle, /versionCode 6/, 'launcher artwork update must ship as a higher Android version code');
+assert.match(appGradle, /versionName "1.1.4"/, 'Android release version must change to refresh installed package resources');
 assert.equal(capacitor.webDir, 'dist-mobile');
 assert.match(packageJson.scripts['build:mobile'], /vite build --mode mobile/);
 assert.match(vite, /outDir: isMobileBuild \? 'dist-mobile' : 'dist'/);
@@ -43,6 +45,11 @@ assert.match(launcherForeground, /M54,36\.4 C63\.2,36\.4 70\.6,43\.8 70\.6,53/, 
 assert.match(launcherForeground, /M50\.7,50\.9 L53\.9,47\.8 L83\.4,77\.4 L80\.3,80\.5/, 'native Q vector must use the full-length official diagonal tail');
 assert.match(iconGenerator, /without a bright cyan frame/, 'generated app icons must avoid the old cyan frame');
 assert.doesNotMatch(iconGenerator, /isFrameOuter/, 'old bright cyan outer frame logic must be removed');
+assert.match(androidManifest, /android:windowSoftInputMode="adjustResize"/, 'Android WebView must resize above the software keyboard');
+assert.match(modalPrimitive, /window\.visualViewport/, 'shared modal must track the actual visible viewport');
+assert.match(modalPrimitive, /--modal-viewport-height/, 'modal must use the keyboard-adjusted viewport height');
+assert.match(modalPrimitive, /isTouchViewport/, 'touch devices must not autofocus inputs and open the keyboard automatically');
+assert.match(modalPrimitive, /flex-1 min-h-0 overflow-y-auto overscroll-contain/, 'modal form content must scroll inside a fixed header/footer layout');
 assert.match(styles, /mobile-safe-bottom/);
 assert.match(styles, /prefers-reduced-motion/);
 
