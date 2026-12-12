@@ -1,4 +1,4 @@
-import {StrictMode, useEffect, useState} from 'react';
+import {StrictMode, useEffect, useState, lazy, Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
@@ -49,9 +49,33 @@ function QuantoraNativeLaunchCover() {
   );
 }
 
+const ClerkAuthPOCPage = lazy(() =>
+  import('./features/auth/ClerkAuthPOC').then((module) => ({
+    default: module.ClerkAuthPOCPage
+  }))
+);
+
+function QuantoraEntryPoint() {
+  const enabled = import.meta.env.VITE_CLERK_AUTH_POC_ENABLED === 'true';
+  const pathname = window.location.pathname.replace(/\\/+$/, '') || '/';
+  const isPOCRoute = pathname === '/auth-poc' || pathname === '/auth-poc/sign-up';
+
+  // This proof of concept is intentionally web-only. Capacitor continues to use
+  // the existing secure-storage session until its separate mobile validation phase.
+  if (import.meta.env.MODE !== 'mobile' && enabled && isPOCRoute) {
+    return (
+      <Suspense fallback={<div className="min-h-screen grid place-items-center">Quantora auth test is loading...</div>}>
+        <ClerkAuthPOCPage />
+      </Suspense>
+    );
+  }
+
+  return <App />;
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <QuantoraEntryPoint />
     <QuantoraNativeLaunchCover />
   </StrictMode>,
 );

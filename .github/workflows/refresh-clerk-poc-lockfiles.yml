@@ -1,0 +1,43 @@
+name: Refresh Clerk POC lockfiles
+
+on:
+  push:
+    branches:
+      - feat/clerk-auth-poc-phase-2
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lockfiles:
+    if: contains(github.event.head_commit.message, '[refresh-clerk-locks]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Regenerate npm lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Regenerate Bun lockfile
+        run: bun install --ignore-scripts
+
+      - name: Commit updated lockfiles
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json bun.lock
+          if git diff --cached --quiet; then
+            echo "Lockfiles are already current."
+          else
+            git commit -m "chore(auth): refresh Clerk POC lockfiles"
+            git push
+          fi

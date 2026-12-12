@@ -4,7 +4,7 @@
 **Target branch:** `main`  
 **Preparation branch:** `feat/clerk-auth-poc-phase-1`  
 **Audit baseline:** `fec1d446d436dec0d02d3ac2bc6cdcf5111753dd` (2026-12-12)  
-**Status:** Phase 1 — audit and preparation; no production authentication cutover.
+**Status:** Phase 2 — web proof-of-concept implementation in progress; legacy authentication remains the production path.
 
 ## Decision
 
@@ -137,12 +137,23 @@ Official implementation references:
 
 **Exit criteria:** active users can sign in and recover accounts, all authorization remains tenant-scoped, and the rollback window has closed safely.
 
+## Phase 2 implementation boundary
+
+The current Phase 2 branch adds a web-only, feature-flagged route at `/auth-poc`:
+
+- Clerk React components handle development sign-in, sign-up, email verification, and built-in password recovery.
+- Express verifies the Clerk bearer session only on `/api/auth/clerk-poc/verify`.
+- The POC returns a Clerk subject/session identifier for test visibility only; it does not grant access to Supabase, school records, or Quantora roles.
+- The old `/api/auth/login`, signup, profile, logout, teacher activation, custom sessions, and Capacitor secure-storage path remain unchanged.
+- Enable locally with both `VITE_CLERK_AUTH_POC_ENABLED=true` and `CLERK_AUTH_POC_ENABLED=true`; keep both false on production until the POC is reviewed.
+- Phase 2 acceptance is still pending dependency lock regeneration, CI, and browser tests.
+
 ## Required Clerk setup before Phase 2
 
 Create a Clerk application in the Clerk Dashboard and configure its allowed development/production origins. Then add the keys directly to the appropriate secret stores (local ignored environment file and Render environment settings):
 
 - `VITE_CLERK_PUBLISHABLE_KEY` — browser/mobile public key.
-- `CLERK_SECRET_KEY` — server-only secret; never commit or paste into source files.
+- `CLERK_SECRET_KEY` — server-only secret; never commit or paste into source files.\n- `VITE_CLERK_AUTH_POC_ENABLED=true` and `CLERK_AUTH_POC_ENABLED=true` — enable the local web-only proof of concept; do not set these on production.
 - Clerk application domain / issuer information as required by the selected SDK configuration.
 
 Do not send secret keys in chat or place them in GitHub. Do not enable Clerk in production until the POC and account-migration plan have passed review.

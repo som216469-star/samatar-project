@@ -4,6 +4,7 @@ import fs from "fs";
 import crypto from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
+import { clerkMiddleware, getAuth } from "@clerk/express";
 import { withSupabase, createSupabaseContext } from "@supabase/server";
 import { registerModernRoutes } from "./server/modernRoutes.ts";
 import { registerFinanceRoutes } from "./server/financeRoutes.ts";
@@ -113,6 +114,24 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// Clerk is isolated to the web proof-of-concept namespace. The existing Quantora
+// login/session middleware and all current API routes remain unchanged.
+app.use(
+  "/api/auth/clerk-poc",
+  (req, res, next) => {
+    if (process.env.CLERK_AUTH_POC_ENABLED !== "true") {
+      res.status(404).json({ error: "Clerk authentication proof of concept is disabled." });
+      return;
+    }
+    if (!sanitizeEnvValue(process.env.CLERK_SECRET_KEY)) {
+      res.status(503).json({ error: "Clerk POC server key is not configured." });
+      return;
+    }
+    next();
+  },
+  clerkMiddleware()
+);
 
 app.use(express.json({ limit: "10mb" }));
 
@@ -2370,6 +2389,23 @@ app.get("/api/documentation-pdf", (req, res) => {
     return res.sendFile(target);
   }
   res.status(404).json({ error: "Documentation PDF lama helin." });
+});
+
+// This endpoint proves Clerk session-token verification only. It deliberately
+// does not resolve a Quantora account, school_id, role, or any school permissions.
+app.post("/api/auth/clerk-poc/verify", (req, res) => {
+  const auth = getAuth(req);
+  if (!auth.isAuthenticated || !auth.userId) {
+    res.status(401).json({ authenticated: false, error: "Clerk session is not valid." });
+    return;
+  }
+
+  res.json({
+    authenticated: true,
+    provider: "clerk",
+    subject: auth.userId,
+    sessionId: auth.sessionId || null
+  });
 });
 
 app.post("/api/auth/login", async (req, res) => {
