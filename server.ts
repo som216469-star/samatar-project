@@ -181,7 +181,7 @@ function setSessionCookie(req: express.Request, res: express.Response, token: st
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     "Path=/",
     "HttpOnly",
-    "SameSite=Strict",
+    secure ? "SameSite=None" : "SameSite=Lax",
     `Max-Age=${SESSION_MAX_AGE_SECONDS}`
   ];
 
@@ -195,7 +195,7 @@ function clearSessionCookie(req: express.Request, res: express.Response) {
     `${SESSION_COOKIE_NAME}=;`,
     "Path=/",
     "HttpOnly",
-    "SameSite=Strict",
+    secure ? "SameSite=None" : "SameSite=Lax",
     "Max-Age=0"
   ];
 
@@ -670,13 +670,19 @@ async function checkSupabaseStatus() {
           }
         ])
       );
-      console.error("Supabase Data API checks failed; cloud persistence is disabled.", {
-        failedTableChecks,
-        failedTableErrors,
-        candidateSourcesTried,
-        serverKeyCandidatesConfigured: serverKeyCandidates.length,
-        supabaseUrlConfigured: Boolean(supabaseUrl)
-      });
+      if (process.env.NODE_ENV === "production") {
+        console.error("Supabase Data API checks failed; cloud persistence is disabled.", {
+          failedTableChecks,
+          failedTableErrors,
+          candidateSourcesTried,
+          serverKeyCandidatesConfigured: serverKeyCandidates.length,
+          supabaseUrlConfigured: Boolean(supabaseUrl)
+        });
+      } else {
+        console.log(
+          `Supabase cloud tables unavailable in ${process.env.NODE_ENV || "development"}; using local database mode (${failedTableChecks.length} tables pending).`
+        );
+      }
       return;
     }
 
@@ -690,7 +696,11 @@ async function checkSupabaseStatus() {
     if (readError) {
       useLocalFallback = true;
       customSupabaseActive = false;
-      console.warn(`Supabase read probe failed (${readError.code}: ${readError.message}). Cloud persistence is unavailable.`);
+      if (process.env.NODE_ENV === "production") {
+        console.error(`Supabase read probe failed (${readError.code}: ${readError.message}). Cloud persistence is unavailable.`);
+      } else {
+        console.log(`Supabase read probe unavailable (${readError.code || "OFFLINE"}); using local database mode.`);
+      }
       return;
     }
 
@@ -706,7 +716,7 @@ async function checkSupabaseStatus() {
   }
 }
 
-checkSupabaseStatus();
+const initialSupabaseCheckPromise = checkSupabaseStatus();
 
 const SQL_SETUP_SCRIPT = `
 -- =========================================================================
@@ -2341,11 +2351,29 @@ app.post("/api/auth/signup", async (req, res) => {
     saveLocalDB(db);
   }
 
+  if (isCapacitorClient(req)) {
+    return res.json({
+      success: true,
+      message: "Diiwaangelintu way guuleysatay! Hadda geli kartaa.",
+      emailSent: false,
+      user: { email: cleanEmail }
+    });
+  }
+
+  const signupAuthPayload: any = {
+    email: cleanEmail,
+    role: "admin",
+    schoolId: cleanEmail
+  };
+  const signupToken = createSessionToken(signupAuthPayload);
+  setSessionCookie(req, res, signupToken);
+
   res.json({
     success: true,
     message: "Diiwaangelintu way guuleysatay! Hadda geli kartaa.",
     emailSent: false,
-    user: { email: cleanEmail }
+    user: signupAuthPayload,
+    token: signupToken
   });
 });
 
@@ -2477,11 +2505,7 @@ app.post("/api/auth/login", async (req, res) => {
           if (!isCapacitorClient(req)) setSessionCookie(req, res, token);
           clearAuthRateLimit(`login:ip:${req.ip || "unknown"}:`);
           clearAuthRateLimit(`login:account:${req.ip || "unknown"}:${cleanEmail}`);
-          return res.json(
-            isCapacitorClient(req)
-              ? { success: true, user: teacherPayload, token }
-              : { success: true, user: teacherPayload }
-          );
+          return res.json({ success: true, user: teacherPayload, token });
         }
 
         const authPayload: any = {
@@ -2493,11 +2517,7 @@ app.post("/api/auth/login", async (req, res) => {
         if (!isCapacitorClient(req)) setSessionCookie(req, res, token);
         clearAuthRateLimit(`login:ip:${req.ip || "unknown"}:`);
         clearAuthRateLimit(`login:account:${req.ip || "unknown"}:${cleanEmail}`);
-        return res.json(
-          isCapacitorClient(req)
-            ? { success: true, user: authPayload, token }
-            : { success: true, user: authPayload }
-        );
+        return res.json({ success: true, user: authPayload, token });
       }
     } catch (e: any) {
       const networkFailure =
@@ -2535,10 +2555,9 @@ app.post("/api/auth/login", async (req, res) => {
     if (authRes.error) return res.status(403).json({ error: authRes.error });
     if (!authRes.error && authRes.token) {
       if (!isCapacitorClient(req)) setSessionCookie(req, res, authRes.token);
-      const { token: _token, ...safeAuthResponse } = authRes;
       clearAuthRateLimit(`login:ip:${req.ip || "unknown"}:`);
       clearAuthRateLimit(`login:account:${req.ip || "unknown"}:${cleanEmail}`);
-      return res.json(isCapacitorClient(req) ? authRes : safeAuthResponse);
+      return res.json(authRes);
     }
     clearAuthRateLimit(`login:ip:${req.ip || "unknown"}:`);
     clearAuthRateLimit(`login:account:${req.ip || "unknown"}:${cleanEmail}`);
@@ -4617,6 +4636,7 @@ app.post("/api/reset", async (req, res) => {
 });
 
 async function startServer() {
+  await initialSupabaseCheckPromise;
   app.use(express.static(path.join(process.cwd(), "public")));
 
   const distPath = path.join(process.cwd(), "dist");

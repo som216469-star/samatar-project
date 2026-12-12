@@ -91,6 +91,10 @@ export function useInstitutionalData({
   const [submitting, setSubmitting] = useState(false);
 
   const fetchDbStatus = useCallback(async () => {
+    if (!user || user.role !== 'admin') {
+      setDbStatus(null);
+      return;
+    }
     try {
       const res = await apiFetch('/api/db/status');
       if (res.ok) {
@@ -99,7 +103,7 @@ export function useInstitutionalData({
     } catch (e) {
       console.error('Failed to fetch database status:', e);
     }
-  }, []);
+  }, [user]);
 
   const fetchAllData = useCallback(async () => {
     if (!user) return;
@@ -211,9 +215,11 @@ export function useInstitutionalData({
   ]);
 
   useEffect(() => {
-    fetchDbStatus();
     if (user) {
+      fetchDbStatus();
       fetchAllData();
+    } else {
+      setDbStatus(null);
     }
   }, [user, fetchDbStatus, fetchAllData]);
 
@@ -601,6 +607,11 @@ export function useInstitutionalData({
       }
 
       if (!res.ok) {
+        if (res.status === 401) {
+          showToast('Fadhigaagu waa dhacay. Fadlan mar kale gal akoonkaaga.', 'error');
+          onLogout();
+          return;
+        }
         const detail = typeof payload?.error === 'string'
           ? payload.error
           : `Server-ku wuxuu diiday abuurista fasalka (HTTP ${res.status}).`;

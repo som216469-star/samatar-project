@@ -87,7 +87,7 @@ export default function ClassesPage({
         ? err.message
         : 'Fasalka lama kaydin. Fadlan isku day mar kale.';
       setFormError(message);
-      console.error('Class form submission failed:', err);
+      console.warn('Class form submission failed:', err);
     } finally {
       setLoading(false);
     }
