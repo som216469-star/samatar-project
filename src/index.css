@@ -1613,11 +1613,7 @@ button, [role="button"], a {
     max-width: 100%;
   }
 
-  [role="dialog"] {
-    max-height: calc(100dvh - 1rem - var(--mobile-safe-top) - var(--mobile-safe-bottom));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
+  /* Dialog viewport sizing is driven by VisualViewport in the shared Modal primitive. */
 }
 
 @media (prefers-reduced-motion: reduce) {
