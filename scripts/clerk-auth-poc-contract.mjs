@@ -38,4 +38,14 @@ assert.match(envExample, /VITE_CLERK_AUTH_POC_ENABLED=false/);
 assert.match(envExample, /CLERK_AUTH_POC_ENABLED=false/);
 assert.doesNotMatch(envExample, /sk_test_[A-Za-z0-9]{10,}/, 'Do not commit a real Clerk secret');
 
+const clerkMiddlewareMount = server.indexOf('"/api/auth/clerk-poc"');
+const downstreamMiddleware = server.indexOf('// Security headers');
+assert.ok(
+  clerkMiddlewareMount >= 0 && downstreamMiddleware > clerkMiddlewareMount,
+  'Clerk middleware must be mounted before downstream middleware'
+);
+
+const gitignore = read('.gitignore');
+assert.match(gitignore, /^\\.env\\*/m, 'Local environment files must remain ignored');
+
 console.log('Clerk auth POC contract passed.');
