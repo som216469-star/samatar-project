@@ -131,7 +131,7 @@ function ClerkAuthPOCContent({ signUpRoute }: { signUpRoute: boolean }) {
 }
 
 export function ClerkAuthPOCPage() {
-  const signUpRoute = window.location.pathname.replace(/\\/+$/, '') === '/auth-poc/sign-up';
+  const signUpRoute = window.location.pathname.replace(/\/+$/, '') === '/auth-poc/sign-up';
 
   if (!publishableKey) {
     return (

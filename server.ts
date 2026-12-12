@@ -88,6 +88,24 @@ const PORT = Number(process.env.PORT) || 3000;
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
+// Clerk is isolated to the web proof-of-concept namespace and runs before
+// downstream middleware, as required by the Clerk Express SDK.
+app.use(
+  "/api/auth/clerk-poc",
+  (req, res, next) => {
+    if (process.env.CLERK_AUTH_POC_ENABLED !== "true") {
+      res.status(404).json({ error: "Clerk authentication proof of concept is disabled." });
+      return;
+    }
+    if (!sanitizeEnvValue(process.env.CLERK_SECRET_KEY)) {
+      res.status(503).json({ error: "Clerk POC server key is not configured." });
+      return;
+    }
+    next();
+  },
+  clerkMiddleware()
+);
+
 // Security headers that are safe for this SPA without introducing a brittle CSP.
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -114,24 +132,6 @@ app.use((req, res, next) => {
   }
   next();
 });
-
-// Clerk is isolated to the web proof-of-concept namespace. The existing Quantora
-// login/session middleware and all current API routes remain unchanged.
-app.use(
-  "/api/auth/clerk-poc",
-  (req, res, next) => {
-    if (process.env.CLERK_AUTH_POC_ENABLED !== "true") {
-      res.status(404).json({ error: "Clerk authentication proof of concept is disabled." });
-      return;
-    }
-    if (!sanitizeEnvValue(process.env.CLERK_SECRET_KEY)) {
-      res.status(503).json({ error: "Clerk POC server key is not configured." });
-      return;
-    }
-    next();
-  },
-  clerkMiddleware()
-);
 
 app.use(express.json({ limit: "10mb" }));
 

@@ -57,7 +57,7 @@ const ClerkAuthPOCPage = lazy(() =>
 
 function QuantoraEntryPoint() {
   const enabled = import.meta.env.VITE_CLERK_AUTH_POC_ENABLED === 'true';
-  const pathname = window.location.pathname.replace(/\\/+$/, '') || '/';
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
   const isPOCRoute = pathname === '/auth-poc' || pathname === '/auth-poc/sign-up';
 
   // This proof of concept is intentionally web-only. Capacitor continues to use
