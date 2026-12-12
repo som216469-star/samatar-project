@@ -49,6 +49,9 @@ jobs:
       - name: Build isolated mobile bundle
         run: npm run build:mobile
 
+      - name: Verify web-only Clerk code is excluded from mobile bundle
+        run: npm run test:mobile-bundle-contract
+
 
       - name: Production build
         run: npm run build
