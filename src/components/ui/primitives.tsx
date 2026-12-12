@@ -413,6 +413,8 @@ export const Modal: React.FC<ModalProps> = ({
   const titleId = `modal-title-${uniqueId}`;
   const descId = `modal-desc-${uniqueId}`;
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const dialogContentRef = useRef<HTMLDivElement | null>(null);
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -422,22 +424,73 @@ export const Modal: React.FC<ModalProps> = ({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // Focus initial interactive control inside dialog
+    // Keep the modal inside the actually visible viewport when the Android/iOS keyboard opens.
+    // WebViews do not always resize CSS 100vh consistently, so use VisualViewport when available.
+    let focusFrame = 0;
+    const revealFocusedControl = () => {
+      const content = dialogContentRef.current;
+      const active = document.activeElement;
+      if (!content || !(active instanceof HTMLElement) || !content.contains(active)) return;
+
+      const contentRect = content.getBoundingClientRect();
+      const activeRect = active.getBoundingClientRect();
+      const safeGap = 14;
+      let delta = 0;
+      if (activeRect.bottom > contentRect.bottom - safeGap) {
+        delta = activeRect.bottom - (contentRect.bottom - safeGap);
+      } else if (activeRect.top < contentRect.top + safeGap) {
+        delta = activeRect.top - (contentRect.top + safeGap);
+      }
+      if (Math.abs(delta) > 1) content.scrollTop += delta;
+    };
+
+    const syncVisibleViewport = () => {
+      const viewport = window.visualViewport;
+      const height = Math.max(240, viewport?.height ?? window.innerHeight);
+      const top = Math.max(0, viewport?.offsetTop ?? 0);
+      viewportRef.current?.style.setProperty('--modal-viewport-height', `${height}px`);
+      viewportRef.current?.style.setProperty('--modal-viewport-top', `${top}px`);
+      if (focusFrame) window.cancelAnimationFrame(focusFrame);
+      focusFrame = window.requestAnimationFrame(revealFocusedControl);
+    };
+
+    syncVisibleViewport();
+    const visualViewport = window.visualViewport;
+    window.addEventListener('resize', syncVisibleViewport);
+    window.addEventListener('orientationchange', syncVisibleViewport);
+    visualViewport?.addEventListener('resize', syncVisibleViewport);
+    visualViewport?.addEventListener('scroll', syncVisibleViewport);
+
+    // Desktop users get convenient autofocus. On touch devices, do not pop up the
+    // software keyboard until the user taps a field; this avoids obscuring the form.
     const focusTimer = window.setTimeout(() => {
       const dialogEl = dialogRef.current;
       if (!dialogEl) return;
+      const isTouchViewport =
+        window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 640;
+      if (isTouchViewport) {
+        dialogEl.focus({ preventScroll: true });
+        return;
+      }
       const focusableSelector =
         'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
       const focusables = Array.from(
         dialogEl.querySelectorAll(focusableSelector)
       ) as HTMLElement[];
-      // Prefer first form control or primary action over the top-right close button when possible
       const preferred =
         focusables.find((el) => el.getAttribute('aria-label') !== 'Close dialog') ||
         focusables[0] ||
         dialogEl;
       preferred?.focus();
     }, 20);
+
+    const handleDialogFocus = (event: React.FocusEvent<HTMLDivElement>) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) ||
+          !target.matches('input, textarea, select, [contenteditable="true"]')) return;
+      if (focusFrame) window.cancelAnimationFrame(focusFrame);
+      focusFrame = window.requestAnimationFrame(revealFocusedControl);
+    };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -482,7 +535,12 @@ export const Modal: React.FC<ModalProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.clearTimeout(focusTimer);
+      if (focusFrame) window.cancelAnimationFrame(focusFrame);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', syncVisibleViewport);
+      window.removeEventListener('orientationchange', syncVisibleViewport);
+      visualViewport?.removeEventListener('resize', syncVisibleViewport);
+      visualViewport?.removeEventListener('scroll', syncVisibleViewport);
       document.body.style.overflow = prevOverflow;
       if (
         previousActiveElementRef.current &&
@@ -504,11 +562,17 @@ export const Modal: React.FC<ModalProps> = ({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs overflow-y-auto"
+          ref={viewportRef}
+          style={{
+            top: 'var(--modal-viewport-top, 0px)',
+            height: 'var(--modal-viewport-height, 100dvh)'
+          }}
+          className="fixed inset-x-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs overflow-hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={resolvedSubtitle ? descId : undefined}
+          onFocusCapture={handleDialogFocus}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
@@ -520,9 +584,10 @@ export const Modal: React.FC<ModalProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
             transition={{ duration: 0.18 }}
-            className={`ds-surface-elevated w-full ${sizeClasses[size]} overflow-hidden my-8 focus:outline-none`}
+            style={{ maxHeight: 'calc(var(--modal-viewport-height, 100dvh) - 1rem)' }}
+            className={`ds-surface-elevated w-full ${sizeClasses[size]} max-h-full min-h-0 flex flex-col overflow-hidden my-auto focus:outline-none`}
           >
-            <div className="px-6 py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-4">
+            <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-4">
               <div>
                 <h2 id={titleId} className="text-base font-bold text-[var(--color-text-primary)]">
                   {title}
@@ -542,9 +607,15 @@ export const Modal: React.FC<ModalProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-6 max-h-[75vh] overflow-y-auto">{children}</div>
+            <div
+              ref={dialogContentRef}
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+            >
+              {children}
+            </div>
             {footer && (
-              <div className="px-6 py-3.5 bg-[var(--color-surface-muted)] border-t border-[var(--color-border)] flex items-center justify-end gap-2.5">
+              <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 bg-[var(--color-surface-muted)] border-t border-[var(--color-border)] flex flex-wrap items-center justify-end gap-2.5">
                 {footer}
               </div>
             )}
