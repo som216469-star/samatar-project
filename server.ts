@@ -221,6 +221,17 @@ function isCapacitorClient(req: express.Request): boolean {
     String(req.headers["x-dugsi-client"] || "").toLowerCase() === "capacitor";
 }
 
+// Web sessions are authenticated only by the HttpOnly cookie.
+// Return a bearer token in JSON exclusively to the native Capacitor client.
+function authResponseForClient(
+  req: express.Request,
+  payload: Record<string, unknown>
+): Record<string, unknown> {
+  if (isCapacitorClient(req)) return payload;
+  const { token: _token, ...safePayload } = payload;
+  return safePayload;
+}
+
 function requestIsHttps(req: express.Request): boolean {
   const forwardedProto = String(req.headers["x-forwarded-proto"] || "")
     .split(",")[0]
@@ -2434,13 +2445,13 @@ app.post("/api/auth/signup", async (req, res) => {
   const signupToken = createSessionToken(signupAuthPayload);
   setSessionCookie(req, res, signupToken);
 
-  res.json({
+  res.json(authResponseForClient(req, {
     success: true,
     message: "Diiwaangelintu way guuleysatay! Hadda geli kartaa.",
     emailSent: false,
     user: signupAuthPayload,
     token: signupToken
-  });
+  }));
 });
 
 app.post("/api/auth/verify", async (req, res) => {
@@ -2600,7 +2611,7 @@ app.post("/api/auth/login", async (req, res) => {
           if (!isCapacitorClient(req)) setSessionCookie(req, res, token);
           clearAuthRateLimit(`login:ip:${req.ip || "unknown"}:`);
           clearAuthRateLimit(`login:account:${req.ip || "unknown"}:${cleanEmail}`);
-          return res.json({ success: true, user: teacherPayload, token });
+          return res.json(authResponseForClient(req, { success: true, user: teacherPayload, token }));
         }
 
         const authPayload: any = {
@@ -2612,7 +2623,7 @@ app.post("/api/auth/login", async (req, res) => {
         if (!isCapacitorClient(req)) setSessionCookie(req, res, token);
         clearAuthRateLimit(`login:ip:${req.ip || "unknown"}:`);
         clearAuthRateLimit(`login:account:${req.ip || "unknown"}:${cleanEmail}`);
-        return res.json({ success: true, user: authPayload, token });
+        return res.json(authResponseForClient(req, { success: true, user: authPayload, token }));
       }
     } catch (e: any) {
       const networkFailure =
@@ -2652,7 +2663,7 @@ app.post("/api/auth/login", async (req, res) => {
       if (!isCapacitorClient(req)) setSessionCookie(req, res, authRes.token);
       clearAuthRateLimit(`login:ip:${req.ip || "unknown"}:`);
       clearAuthRateLimit(`login:account:${req.ip || "unknown"}:${cleanEmail}`);
-      return res.json(authRes);
+      return res.json(authResponseForClient(req, authRes));
     }
     clearAuthRateLimit(`login:ip:${req.ip || "unknown"}:`);
     clearAuthRateLimit(`login:account:${req.ip || "unknown"}:${cleanEmail}`);
