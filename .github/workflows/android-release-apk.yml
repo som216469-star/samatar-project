@@ -67,6 +67,7 @@ jobs:
           npm run test:clerk-auth-poc
           npm run build
           npm run build:mobile
+          npm run test:mobile-bundle-contract
 
       - name: Prepare Android SDK
         run: |
