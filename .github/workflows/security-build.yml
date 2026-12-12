@@ -1,11 +1,13 @@
 name: Quantora Security & Build
 
+# CI installs use the committed bun.lock as the canonical dependency graph.
+
 on:
   push:
   pull_request:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -29,21 +31,6 @@ jobs:
 
       - name: Install locked dependencies
         run: bun install --frozen-lockfile --ignore-scripts
-
-      - name: Apply semver-safe security fixes for validation
-        continue-on-error: true
-        run: bun audit fix --ignore-scripts
-
-      - name: Save proposed dependency lockfile
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: quantora-security-fix-${{ github.run_id }}
-          path: |
-            package.json
-            bun.lock
-          if-no-files-found: error
-          retention-days: 7
 
       - name: Type-check
         run: npm run lint
@@ -79,29 +66,3 @@ jobs:
 
       - name: Audit production dependencies
         run: bun audit --prod --audit-level=high
-
-      # Commit semver-safe lockfile upgrades only to this owned review branch.
-      # The token is exposed solely to this final push step; test/build steps do not receive it.
-      - name: Commit audited dependency fixes to this review branch
-        if: ${{ always() && github.ref_name == 'fix/quantora-auth-token-and-ci-20261212' && steps.production_smoke.outcome == 'success' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Preserve the reviewed fix, then rebase it onto the latest branch tip
-          # so concurrent GitHub review-branch updates are never overwritten.
-          cp package.json /tmp/quantora-package.json
-          cp bun.lock /tmp/quantora-bun.lock
-          git fetch origin "${GITHUB_REF_NAME}"
-          git checkout -B "${GITHUB_REF_NAME}" "origin/${GITHUB_REF_NAME}"
-          cp /tmp/quantora-package.json package.json
-          cp /tmp/quantora-bun.lock bun.lock
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json bun.lock
-          if git diff --cached --quiet; then
-            echo "No dependency lockfile changes to commit."
-            exit 0
-          fi
-          git commit -m "fix(deps): apply semver-safe security updates"
-          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin "HEAD:${GITHUB_REF_NAME}"
