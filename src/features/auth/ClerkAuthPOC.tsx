@@ -49,6 +49,9 @@ function ClerkAuthPOCContent({
     message: ''
   });
 
+  const [connecting, setConnecting] = useState(false);
+  const [connectionError, setConnectionError] = useState('');
+
   const verifyWithServer = async () => {
     setVerification({
       state: 'checking',
@@ -85,10 +88,48 @@ function ClerkAuthPOCContent({
     }
   };
 
+
+  const connectToQuantora = async () => {
+    setConnecting(true);
+    setConnectionError('');
+    try {
+      const token = await getToken();
+      if (!token) {
+        throw new Error('Clerk session token lama helin. Fadlan dib u gal.');
+      }
+
+      const response = await fetch('/api/auth/clerk-poc/connect', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin'
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success !== true) {
+        throw new Error(payload.error || 'Clerk lama xiriirin akoonka Quantora.');
+      }
+
+      // The HttpOnly Quantora session cookie is now set; let the main app hydrate it.
+      window.location.assign('/dashboard');
+    } catch (error) {
+      setConnectionError(
+        error instanceof Error
+          ? error.message
+          : 'Isku-xirka Quantora wuu fashilmay. Fadlan mar kale isku day.'
+      );
+    } finally {
+      setConnecting(false);
+    }
+  };
+
   const handleSignOut = async () => {
     setSigningOut(true);
     setSignOutError('');
     try {
+      // Revoke the Quantora application session before ending the Clerk session.
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin'
+      }).catch(() => undefined);
       await signOut({ redirectUrl: '/auth-poc' });
       setVerification({ state: 'idle', message: '' });
     } catch (error) {
@@ -241,6 +282,29 @@ function ClerkAuthPOCContent({
                 </button>
               </div>
 
+              <div className="mt-4 space-y-2">
+                {user?.primaryEmailAddress?.verification?.status === 'verified' ? (
+                  <button
+                    type="button"
+                    onClick={() => void connectToQuantora()}
+                    disabled={connecting}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-[var(--radius-sm)] bg-[var(--color-brand)] px-4 py-3 text-sm font-semibold text-[var(--color-text-inverse)] hover:bg-[var(--color-brand-hover)] transition disabled:cursor-wait disabled:opacity-60 cursor-pointer"
+                  >
+                    {connecting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>{connecting ? 'Akoonka waa la xiriirinayaa...' : 'Ku xidh akoonka Quantora'}</span>
+                  </button>
+                ) : (
+                  <p className="rounded-[var(--radius-sm)] border border-[var(--color-warning-border)] bg-[var(--color-surface-muted)] p-3 text-xs text-[var(--color-text-secondary)]">
+                    Xaqiiji email-kaaga Clerk ka hor intaadan ku xidhin akoonka Quantora.
+                  </p>
+                )}
+                {connectionError && (
+                  <div role="alert" className="rounded-[var(--radius-sm)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-3.5 text-sm text-[var(--color-danger)]">
+                    {connectionError}
+                  </div>
+                )}
+              </div>
+
               {signOutError && (
                 <div
                   role="alert"
@@ -271,8 +335,8 @@ function ClerkAuthPOCContent({
               )}
 
               <p className="mt-6 pt-4 border-t border-[var(--color-border)] text-xs leading-relaxed text-[var(--color-text-muted)]">
-                Tani waa tijaabo web oo gooni ah. Weli ma siinayso gelitaan xogta dugsiga, roles-ka ama Supabase.
-                Login-kii Quantora ee hore weli waa midka caadiga ah.
+                Aqoonsiga Clerk waxaa lagu xiriirinayaa akoon Supabase oo hore u jiray oo leh isla email la xaqiijiyey.
+                Quantora wuxuu sii ilaalinayaa school_id iyo role-ka ku jira kaydka xogta; mobile login-kiisa lama beddelin.
               </p>
             </section>
           </main>
@@ -344,7 +408,7 @@ function ClerkAuthPOCContent({
                 </div>
 
                 <p className="mt-4 max-w-md text-center text-xs leading-relaxed text-[var(--color-text-muted)]">
-                  Boggan waa tijaabo gooni ah oo web-ka ah. Ma beddelayo login-ka Quantora mana furayo xog dugsi.
+                  Aqoonsiga Clerk wuxuu ku xirmi karaa oo keliya akoon Quantora oo hore u jiray oo leh email la xaqiijiyey.
                 </p>
               </section>
             </div>

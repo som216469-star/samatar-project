@@ -1,5 +1,7 @@
 name: Quantora Security & Build
 
+# CI installs use the committed bun.lock as the canonical dependency graph.
+
 on:
   push:
   pull_request:
@@ -14,26 +16,33 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Type-check
         run: npm run lint
 
       - name: Students production contract checks
         run: npm run test:students-contract
+
+      - name: Authentication and tenant security contracts
+        run: |
+          npm run test:auth-cloud-contract
+          npm run test:tenant-boundary-contract
+          npm run test:clerk-auth-poc
 
       - name: Attendance production contract checks
         run: npm run test:attendance-contract
@@ -44,12 +53,16 @@ jobs:
       - name: Build isolated mobile bundle
         run: npm run build:mobile
 
+      - name: Verify web-only Clerk code is excluded from mobile bundle
+        run: npm run test:mobile-bundle-contract
+
 
       - name: Production build
         run: npm run build
 
       - name: Runtime smoke test
+        id: production_smoke
         run: node scripts/server-smoke.mjs
 
       - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+        run: bun audit --prod --audit-level=high

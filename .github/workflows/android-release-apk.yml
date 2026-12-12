@@ -11,6 +11,7 @@ on:
       - 'android/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'bun.lock'
       - 'capacitor.config.*'
       - 'vite.config.*'
       - 'index.html'
@@ -43,7 +44,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -54,8 +54,8 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Run required app checks
         run: |
@@ -63,8 +63,11 @@ jobs:
           npm run test:students-contract
           npm run test:attendance-contract
           npm run test:mobile-contract
+          npm run test:auth-cloud-contract
+          npm run test:clerk-auth-poc
           npm run build
           npm run build:mobile
+          npm run test:mobile-bundle-contract
 
       - name: Prepare Android SDK
         run: |

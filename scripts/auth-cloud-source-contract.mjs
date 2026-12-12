@@ -56,6 +56,30 @@ assertContains(teacherAuth, '.eq("school_id", authUser.schoolId)', "teacher admi
 assertNotContains(teacherAuth, "catch (e) {}", "teacher activation and administration do not silently swallow cloud failures");
 assertContains(teacherAuth, "Do not persist cloud credentials into database.json.", "cloud teacher passwords are not cached to the local JSON store");
 
+// Browser sessions must stay in HttpOnly cookies; only native Capacitor receives bearer tokens.
+const responseHelperStart = server.indexOf("function authResponseForClient(");
+const responseHelperEnd = server.indexOf("\n}\n", responseHelperStart);
+if (responseHelperStart < 0 || responseHelperEnd < 0) {
+  throw new Error("Auth security contract failed: client-safe auth response helper missing");
+}
+const responseHelper = server.slice(responseHelperStart, responseHelperEnd + 3);
+assertContains(responseHelper, "if (isCapacitorClient(req)) return payload;", "native bearer-token flow remains supported");
+assertContains(responseHelper, "const { token: _token, ...safePayload } = payload;", "web JSON responses strip bearer tokens");
+
+const signupResponseStart = server.indexOf('app.post("/api/auth/signup"');
+const signupResponseEnd = server.indexOf('app.post("/api/auth/verify"', signupResponseStart);
+const signupRoute = server.slice(signupResponseStart, signupResponseEnd);
+assertContains(signupRoute, "authResponseForClient(req, {", "signup response uses the client-safe response helper");
+
+const cloudLoginEnd = server.indexOf("// 2. Secure local fallback with transparent legacy-hash upgrade.", cloudStart);
+const cloudLoginForResponse = server.slice(cloudStart, cloudLoginEnd);
+assertContains(cloudLoginForResponse, "authResponseForClient(req, { success: true, user: teacherPayload, token }", "teacher login response is client-safe");
+assertContains(cloudLoginForResponse, "authResponseForClient(req, { success: true, user: authPayload, token }", "admin login response is client-safe");
+
+const localLoginForResponse = server.slice(localFallbackStart, server.indexOf('app.get("/api/students"', localFallbackStart));
+assertContains(localLoginForResponse, "authResponseForClient(req, authRes)", "local fallback login response is client-safe");
+assertNotContains(localLoginForResponse, "return res.json(authRes);", "local fallback does not return raw session tokens to browsers");
+
 const authSession = read("server/authSession.ts");
 assertContains(authSession, "crypto.timingSafeEqual", "session/password comparisons use timing-safe comparison");
 assertContains(authSession, "payload.exp <= now", "expired signed sessions are rejected");

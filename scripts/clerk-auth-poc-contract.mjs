@@ -26,7 +26,7 @@ assert.match(poc, /<SignUp/);
 assert.match(poc, /\/api\/auth\/clerk-poc\/verify/);
 assert.doesNotMatch(poc, /CLERK_SECRET_KEY|sk_test_/i, 'Server secret must never enter browser source');
 
-assert.match(server, /import \{ clerkMiddleware, getAuth \} from "@clerk\/express"/);
+assert.match(server, /import \{ clerkClient, clerkMiddleware, getAuth \} from "@clerk\/express"/);
 assert.match(server, /process\.env\.CLERK_AUTH_POC_ENABLED !== "true"/);
 assert.match(server, /process\.env\.CLERK_SECRET_KEY/);
 assert.match(server, /process\.env\.CLERK_PUBLISHABLE_KEY/);
@@ -53,4 +53,27 @@ assert.ok(
 const gitignore = read('.gitignore');
 assert.ok(gitignore.split(/\r?\n/).includes('.env*'), 'Local environment files must remain ignored');
 
+
+assert.match(server, /app\.post\("\/api\/auth\/clerk-poc\/connect"/);
+const clerkConnectStart = server.indexOf('app.post("/api/auth/clerk-poc/connect"');
+const clerkConnectEnd = server.indexOf('app.post("/api/auth/login"', clerkConnectStart);
+const clerkConnectRoute = server.slice(clerkConnectStart, clerkConnectEnd);
+assert.ok(clerkConnectStart >= 0 && clerkConnectEnd > clerkConnectStart, 'Clerk account-link route must exist');
+assert.match(clerkConnectRoute, /clerkClient\.users\.getUser\(auth\.userId\)/);
+assert.match(clerkConnectRoute, /primaryEmailAddressId/);
+assert.match(clerkConnectRoute, /verification\?\.status !== "verified"/);
+assert.match(clerkConnectRoute, /\.eq\("email", email\)/);
+assert.match(clerkConnectRoute, /\.eq\("school_id", schoolId\)/);
+assert.match(clerkConnectRoute, /\.is\("clerk_user_id", null\)/);
+assert.match(clerkConnectRoute, /createSessionToken\(appUser\)/);
+assert.match(clerkConnectRoute, /setSessionCookie\(req, res, appSessionToken\)/);
+assert.match(clerkConnectRoute, /\.from\("dugsiga_teachers"\)/);
+assert.match(clerkConnectRoute, /\.eq\("id", account\.teacher_id\)/);
+assert.doesNotMatch(clerkConnectRoute, /req\.body\.(school_id|schoolId|role)/, 'Client input must never choose the tenant or role');
+assert.match(poc, /\/api\/auth\/clerk-poc\/connect/);
+assert.match(poc, /credentials: 'same-origin'/);
+assert.match(poc, /window\.location\.assign\('\/dashboard'\)/);
+assert.match(poc, /\/api\/auth\/logout/);
+
 console.log('Clerk auth POC contract passed.');
+
