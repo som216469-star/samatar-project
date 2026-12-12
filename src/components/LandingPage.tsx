@@ -153,6 +153,12 @@ export default function LandingPage({
             <a href="#access" onClick={(event) => { event.preventDefault(); goTo('access'); }}>Gelitaanka</a>
             <a href="#faq" onClick={(event) => { event.preventDefault(); goTo('faq'); }}>Su'aalaha</a>
             <div className="public-mobile-actions">
+              {import.meta.env.MODE !== 'mobile' &&
+                String(import.meta.env.VITE_CLERK_AUTH_POC_ENABLED || '').trim().toLowerCase() === 'true' && (
+                  <a href="/auth-poc" className="public-btn public-btn-quiet" onClick={() => setMenuOpen(false)}>
+                    Clerk POC
+                  </a>
+                )}
               {isAuthenticated ? (
                 <button className="public-btn public-btn-primary" onClick={() => navigate('dashboard')}>Fur nidaamka <ArrowRight size={16} /></button>
               ) : (
@@ -165,6 +171,12 @@ export default function LandingPage({
           </nav>
 
           <div className="public-nav-actions">
+            {import.meta.env.MODE !== 'mobile' &&
+              String(import.meta.env.VITE_CLERK_AUTH_POC_ENABLED || '').trim().toLowerCase() === 'true' && (
+                <a href="/auth-poc" className="public-btn public-btn-quiet public-desktop-login">
+                  Clerk POC
+                </a>
+              )}
             {isAuthenticated ? (
               <button className="public-btn public-btn-primary" onClick={() => navigate('dashboard')}>Fur nidaamka <ArrowUpRight size={16} /></button>
             ) : (

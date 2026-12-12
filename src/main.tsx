@@ -1,10 +1,19 @@
-import {StrictMode, useEffect, useState} from 'react';
+import {StrictMode, Suspense, lazy, useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import './typography.css';
 
 const isMobileBuild = import.meta.env.MODE === 'mobile';
+const clerkPocEnabled =
+  import.meta.env.MODE !== 'mobile' &&
+  String(import.meta.env.VITE_CLERK_AUTH_POC_ENABLED || '').trim().toLowerCase() === 'true';
+const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/';
+const isClerkPocPath =
+  normalizedPath === '/auth-poc' || normalizedPath.startsWith('/auth-poc/');
+const ClerkAuthPOCPage = lazy(() =>
+  import('./features/auth/ClerkAuthPOC.tsx').then((m) => ({ default: m.ClerkAuthPOCPage }))
+);
 
 function QuantoraNativeLaunchCover() {
   const [phase, setPhase] = useState<'visible' | 'hiding' | 'hidden'>(() =>
@@ -51,7 +60,21 @@ function QuantoraNativeLaunchCover() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
-    <QuantoraNativeLaunchCover />
+    {clerkPocEnabled && isClerkPocPath ? (
+      <Suspense
+        fallback={
+          <div className="min-h-screen grid place-items-center bg-[var(--color-bg)] text-sm text-[var(--color-text-secondary)]">
+            Quantora Clerk POC waa la soo rarayaa...
+          </div>
+        }
+      >
+        <ClerkAuthPOCPage />
+      </Suspense>
+    ) : (
+      <>
+        <App />
+        <QuantoraNativeLaunchCover />
+      </>
+    )}
   </StrictMode>,
 );

@@ -250,6 +250,21 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 {authView === 'login' ? 'Sign In to Workspace' : 'Create School Workspace'}
               </Button>
             </form>
+
+            {import.meta.env.MODE !== 'mobile' &&
+              String(import.meta.env.VITE_CLERK_AUTH_POC_ENABLED || '').trim().toLowerCase() === 'true' && (
+                <div className="mt-4 pt-4 border-t border-[var(--color-border)] flex items-center justify-between gap-3 text-xs">
+                  <span className="text-[var(--color-text-muted)]">
+                    Clerk Auth (Web POC)
+                  </span>
+                  <a
+                    href="/auth-poc"
+                    className="font-semibold text-[var(--color-brand)] hover:underline"
+                  >
+                    Fur /auth-poc →
+                  </a>
+                </div>
+              )}
           </div>
         </div>
       </main>

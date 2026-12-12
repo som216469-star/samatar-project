@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - "phase1/**"
+      - "feat/clerk-auth-poc-phase-2"
   pull_request:
     branches:
       - main
@@ -83,6 +84,9 @@ jobs:
 
       - name: Mobile configuration contract test
         run: npm run test:mobile-contract
+
+      - name: Clerk web proof-of-concept contract test
+        run: npm run test:clerk-auth-poc
 
       - name: Production build
         run: npm run build

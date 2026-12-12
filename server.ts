@@ -4,6 +4,7 @@ import fs from "fs";
 import crypto from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
+import { clerkMiddleware, getAuth } from "@clerk/express";
 import { withSupabase, createSupabaseContext } from "@supabase/server";
 import { registerModernRoutes } from "./server/modernRoutes.ts";
 import { registerFinanceRoutes } from "./server/financeRoutes.ts";
@@ -21,6 +22,12 @@ import {
 // Load environment variables
 if (process.env.QUANTORA_SKIP_DOTENV !== "1") {
   dotenv.config({ override: true });
+  if (process.env.NODE_ENV !== "production") {
+    const devEnvPath = path.join(process.cwd(), ".env.development");
+    if (fs.existsSync(devEnvPath)) {
+      dotenv.config({ path: devEnvPath, override: false });
+    }
+  }
 }
 
 // Normalize/Clean all Supabase-related environment variables for both SDKs
@@ -60,6 +67,21 @@ function sanitizeEnvValue(val: string | undefined): string {
   return clean;
 }
 
+const resolvedClerkPublishableKey = sanitizeEnvValue(
+  process.env.CLERK_PUBLISHABLE_KEY || process.env.VITE_CLERK_PUBLISHABLE_KEY
+);
+if (resolvedClerkPublishableKey && !process.env.CLERK_PUBLISHABLE_KEY) {
+  process.env.CLERK_PUBLISHABLE_KEY = resolvedClerkPublishableKey;
+}
+if (process.env.CLERK_SECRET_KEY) {
+  process.env.CLERK_SECRET_KEY = sanitizeEnvValue(process.env.CLERK_SECRET_KEY);
+}
+if (process.env.CLERK_AUTH_POC_ENABLED) {
+  const normalizedClerkFlag = sanitizeEnvValue(process.env.CLERK_AUTH_POC_ENABLED);
+  process.env.CLERK_AUTH_POC_ENABLED =
+    normalizedClerkFlag.toLowerCase() === "true" ? "true" : normalizedClerkFlag;
+}
+
 function parseSupabaseUrl(url: string | undefined): string {
   let clean = sanitizeEnvValue(url);
   if (!clean) return "";
@@ -81,23 +103,55 @@ function parseSupabaseUrl(url: string | undefined): string {
 }
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
+const portArgIdx = process.argv.indexOf("--port");
+const cliPort = portArgIdx !== -1 ? Number(process.argv[portArgIdx + 1]) : NaN;
+const PORT = (Number.isFinite(cliPort) && cliPort > 0 ? cliPort : Number(process.env.PORT)) || 3000;
 
 // Reverse-proxy aware and hardened Express defaults.
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
-// Security headers that are safe for this SPA without introducing a brittle CSP.
+// Clerk proof-of-concept middleware (strictly isolated and feature-flagged for local web verification)
+let cachedClerkPocMiddleware: express.RequestHandler | null = null;
+app.use("/api/auth/clerk-poc", (req, res, next) => {
+  if (process.env.CLERK_AUTH_POC_ENABLED !== "true") {
+    return res.status(404).json({ error: "Not found" });
+  }
+  const hasSecretKey = Boolean(sanitizeEnvValue(process.env.CLERK_SECRET_KEY));
+  const hasPublishableKey = Boolean(
+    sanitizeEnvValue(process.env.CLERK_PUBLISHABLE_KEY || process.env.VITE_CLERK_PUBLISHABLE_KEY)
+  );
+  if (!hasSecretKey || !hasPublishableKey) {
+    return res.status(503).json({
+      error: "Clerk keys lama helin. Fadlan ku dar CLERK_SECRET_KEY iyo VITE_CLERK_PUBLISHABLE_KEY."
+    });
+  }
+  cachedClerkPocMiddleware ??= clerkMiddleware();
+  return cachedClerkPocMiddleware(req, res, next);
+});
+
+// Security headers that are safe for this SPA without blocking AI Studio iframe previews.
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), payment=()"
   );
-  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
-  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+
+  const requestHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").toLowerCase();
+  const isAiStudioOrLocal =
+    process.env.NODE_ENV !== "production" ||
+    requestHost.includes("localhost") ||
+    requestHost.includes("127.0.0.1") ||
+    requestHost.endsWith(".run.app") ||
+    requestHost.includes(".run.app:");
+
+  if (!isAiStudioOrLocal) {
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  }
 
   const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
   if (req.secure || forwardedProto === "https") {
@@ -632,14 +686,25 @@ async function checkSupabaseStatus() {
         delete supabaseTableCheckErrors[tableName];
       }
 
-      const studentsExist = await testSupabaseTable("dugsiga_students", "school_id");
-      const attendanceExists = await testSupabaseTable("dugsiga_attendance", "school_id");
-      const classesExist = await testSupabaseTable("dugsiga_classes", "school_id");
-      const subjectsExist = await testSupabaseTable("dugsiga_subjects", "school_id");
-      const examsExist = await testSupabaseTable("dugsiga_exam_scores", "school_id");
-      const feesExist = await testSupabaseTable("dugsiga_fees", "school_id");
-      const settingsExist = await testSupabaseTable("dugsiga_settings", "school_id");
-      const usersExist = await testSupabaseTable("dugsiga_users", "email");
+      const [
+        studentsExist,
+        attendanceExists,
+        classesExist,
+        subjectsExist,
+        examsExist,
+        feesExist,
+        settingsExist,
+        usersExist
+      ] = await Promise.all([
+        testSupabaseTable("dugsiga_students", "school_id"),
+        testSupabaseTable("dugsiga_attendance", "school_id"),
+        testSupabaseTable("dugsiga_classes", "school_id"),
+        testSupabaseTable("dugsiga_subjects", "school_id"),
+        testSupabaseTable("dugsiga_exam_scores", "school_id"),
+        testSupabaseTable("dugsiga_fees", "school_id"),
+        testSupabaseTable("dugsiga_settings", "school_id"),
+        testSupabaseTable("dugsiga_users", "email")
+      ]);
 
       tableChecks = {
         dugsiga_students: studentsExist,
@@ -2065,6 +2130,7 @@ const PUBLIC_API_PATHS = [
   /^\/auth\/signup$/,
   /^\/auth\/login$/,
   /^\/auth\/verify$/,
+  /^\/auth\/clerk-poc\/verify$/,
   /^\/teachers\/verify-invitation\/[^/]+$/,
   /^\/teachers\/activate-account$/
 ];
@@ -2166,7 +2232,7 @@ app.use("/api", (req, res, next) => {
       "/docs/download/word",
       "/documentation-pdf"
     ].includes(req.path)) ||
-    (req.method === "POST" && req.path === "/auth/logout");
+    (req.method === "POST" && (req.path === "/auth/logout" || req.path === "/auth/clerk-poc/verify"));
 
   if (
     process.env.NODE_ENV === "production" &&
@@ -2398,6 +2464,35 @@ app.get("/api/documentation-pdf", (req, res) => {
     return res.sendFile(target);
   }
   res.status(404).json({ error: "Documentation PDF lama helin." });
+});
+
+app.post("/api/auth/clerk-poc/verify", (req, res) => {
+  if (process.env.CLERK_AUTH_POC_ENABLED !== "true") {
+    return res.status(404).json({ error: "Not found" });
+  }
+
+  const limit = consumeAuthRateLimit(`clerk-poc-verify:${req.ip || "unknown"}`, 60, 60 * 1000);
+  if (!limit.allowed) {
+    res.setHeader("Retry-After", String(limit.retryAfterSeconds));
+    return res.status(429).json({
+      error: "Codsiyada xaqiijinta aad bay u badan yihiin. Fadlan sug wax yar."
+    });
+  }
+
+  const auth = getAuth(req);
+  if (!auth.isAuthenticated || !auth.userId) {
+    return res.status(401).json({
+      authenticated: false,
+      error: "Clerk session token lama xaqiijin."
+    });
+  }
+
+  return res.json({
+    authenticated: true,
+    provider: "clerk",
+    subject: auth.userId,
+    sessionId: auth.sessionId || null
+  });
 });
 
 app.post("/api/auth/login", async (req, res) => {
@@ -4636,7 +4731,14 @@ app.post("/api/reset", async (req, res) => {
 });
 
 async function startServer() {
-  await initialSupabaseCheckPromise;
+  if (process.env.NODE_ENV === "production") {
+    await initialSupabaseCheckPromise;
+  } else {
+    await Promise.race([
+      initialSupabaseCheckPromise,
+      new Promise<void>((resolve) => setTimeout(resolve, 1500))
+    ]);
+  }
   app.use(express.static(path.join(process.cwd(), "public")));
 
   const distPath = path.join(process.cwd(), "dist");
