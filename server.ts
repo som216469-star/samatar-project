@@ -4,7 +4,7 @@ import fs from "fs";
 import crypto from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
-import { clerkMiddleware, getAuth } from "@clerk/express";
+import { clerkClient, clerkMiddleware, getAuth } from "@clerk/express";
 import { withSupabase, createSupabaseContext } from "@supabase/server";
 import { registerModernRoutes } from "./server/modernRoutes.ts";
 import { registerFinanceRoutes } from "./server/financeRoutes.ts";
@@ -2504,6 +2504,268 @@ app.post("/api/auth/clerk-poc/verify", (req, res) => {
     subject: auth.userId,
     sessionId: auth.sessionId || null
   });
+});
+
+
+app.post("/api/auth/clerk-poc/connect", async (req, res) => {
+  if (process.env.CLERK_AUTH_POC_ENABLED !== "true" || isCapacitorClient(req)) {
+    return res.status(404).json({ error: "Not found" });
+  }
+
+  const limit = consumeAuthRateLimit(`clerk-link:ip:${req.ip || "unknown"}`, 10, 15 * 60 * 1000);
+  if (!limit.allowed) {
+    res.setHeader("Retry-After", String(limit.retryAfterSeconds));
+    return res.status(429).json({
+      error: "Codsiyada isku-xirka aad bay u badan yihiin. Fadlan sug wax yar."
+    });
+  }
+
+  const auth = getAuth(req);
+  if (!auth.isAuthenticated || !auth.userId) {
+    return res.status(401).json({ error: "Marka hore ku gal Clerk." });
+  }
+
+  if (!supabase || useLocalFallback) {
+    return res.status(503).json({
+      error: "Kaydka Supabase lama heli karo. Akoonka lama xiriirin.",
+      code: "DATABASE_UNAVAILABLE"
+    });
+  }
+
+  try {
+    // Clerk identity is trusted only after the server verifies its session and primary email.
+    const clerkUser = await clerkClient.users.getUser(auth.userId);
+    const primaryEmail = clerkUser.emailAddresses.find(
+      (entry) => entry.id === clerkUser.primaryEmailAddressId
+    );
+    if (
+      !primaryEmail ||
+      primaryEmail.verification?.status !== "verified" ||
+      !primaryEmail.emailAddress
+    ) {
+      return res.status(403).json({
+        error: "Email-ka koowaad ee Clerk waa inuu marka hore noqdaa mid la xaqiijiyey."
+      });
+    }
+
+    const email = primaryEmail.emailAddress.trim().toLowerCase();
+    if (!email || email.length > 320) {
+      return res.status(403).json({ error: "Email-ka Clerk sax ma aha." });
+    }
+
+    const selectedColumns =
+      "email, role, school_id, teacher_id, verified, clerk_user_id";
+    const isMissingClerkMappingColumn = (error: any) =>
+      error?.code === "42703" ||
+      error?.code === "PGRST204" ||
+      (
+        /clerk_user_id/i.test(String(error?.message || "")) &&
+        /(column|schema cache|does not exist|could not find)/i.test(String(error?.message || ""))
+      );
+
+    // Resolve an existing link first, so changing a Clerk primary email cannot silently
+    // attach the same Clerk identity to another school's account.
+    const { data: existingClerkLink, error: existingClerkLinkError } = await supabase
+      .from("dugsiga_users")
+      .select(selectedColumns)
+      .eq("clerk_user_id", auth.userId)
+      .maybeSingle();
+
+    if (existingClerkLinkError) {
+      if (isMissingClerkMappingColumn(existingClerkLinkError)) {
+        return res.status(503).json({
+          error: "Supabase wali diyaar uma aha isku-xirka Clerk. Migration-ka clerk_user_id weli lama darin.",
+          code: "CLERK_SCHEMA_NOT_READY"
+        });
+      }
+      return res.status(503).json({
+        error: "Xogta akoonka lama hubin karin. Fadlan mar kale isku day.",
+        code: "DATABASE_UNAVAILABLE"
+      });
+    }
+
+    let account: any = existingClerkLink || null;
+    if (account && String(account.email || "").trim().toLowerCase() !== email) {
+      return res.status(409).json({
+        error: "Email-ka Clerk wuu ka duwan yahay email-kii akoonka Quantora ee hore loogu xiray. La xiriir maamulka."
+      });
+    }
+
+    if (!account) {
+      const { data: emailAccount, error: emailAccountError } = await supabase
+        .from("dugsiga_users")
+        .select(selectedColumns)
+        .eq("email", email)
+        .maybeSingle();
+
+      if (emailAccountError) {
+        if (isMissingClerkMappingColumn(emailAccountError)) {
+          return res.status(503).json({
+            error: "Supabase wali diyaar uma aha isku-xirka Clerk. Migration-ka clerk_user_id weli lama darin.",
+            code: "CLERK_SCHEMA_NOT_READY"
+          });
+        }
+        return res.status(503).json({
+          error: "Xogta akoonka lama hubin karin. Fadlan mar kale isku day.",
+          code: "DATABASE_UNAVAILABLE"
+        });
+      }
+
+      if (!emailAccount) {
+        return res.status(403).json({
+          error: "Email-kan laguma hayo akoon Quantora oo hore loo sameeyey. La xiriir maamulka dugsiga."
+        });
+      }
+
+      if (emailAccount.verified !== true) {
+        return res.status(403).json({
+          error: "Akoonka Quantora weli lama xaqiijin. La xiriir maamulka dugsiga."
+        });
+      }
+
+      if (emailAccount.clerk_user_id && emailAccount.clerk_user_id !== auth.userId) {
+        return res.status(409).json({
+          error: "Akoonka Quantora wuxuu hore ugu xiran yahay aqoonsi Clerk kale."
+        });
+      }
+
+      const schoolId = String(emailAccount.school_id || "").trim();
+      const role = String(emailAccount.role || "").trim();
+      if (!schoolId || !role) {
+        return res.status(403).json({
+          error: "Akoonka dugsiga ma laha school_id ama role sax ah. La xiriir maamulka."
+        });
+      }
+
+      if (!emailAccount.clerk_user_id) {
+        // Conditional update prevents two Clerk identities racing to claim the same account.
+        const { data: linkedAccount, error: linkError } = await supabase
+          .from("dugsiga_users")
+          .update({ clerk_user_id: auth.userId })
+          .eq("email", email)
+          .eq("school_id", schoolId)
+          .is("clerk_user_id", null)
+          .select(selectedColumns)
+          .maybeSingle();
+
+        if (linkError) {
+          if (linkError.code === "23505") {
+            return res.status(409).json({
+              error: "Aqoonsigan Clerk ama akoonkan Quantora horay ayaa loogu xiray akoon kale."
+            });
+          }
+          if (isMissingClerkMappingColumn(linkError)) {
+            return res.status(503).json({
+              error: "Supabase wali diyaar uma aha isku-xirka Clerk. Migration-ka clerk_user_id weli lama darin.",
+              code: "CLERK_SCHEMA_NOT_READY"
+            });
+          }
+          return res.status(503).json({
+            error: "Isku-xirka aqoonsiga lama kaydin karin. Fadlan mar kale isku day.",
+            code: "DATABASE_UNAVAILABLE"
+          });
+        }
+
+        if (linkedAccount) {
+          account = linkedAccount;
+        } else {
+          // A concurrent request may have completed the exact same link; accept only that case.
+          const { data: confirmedAccount, error: confirmError } = await supabase
+            .from("dugsiga_users")
+            .select(selectedColumns)
+            .eq("email", email)
+            .eq("school_id", schoolId)
+            .maybeSingle();
+
+          if (confirmError || confirmedAccount?.clerk_user_id !== auth.userId) {
+            return res.status(409).json({
+              error: "Akoonka Quantora waxaa hadda isku dayaya aqoonsi kale. Dib u cusboonaysii bogga."
+            });
+          }
+          account = confirmedAccount;
+        }
+      } else {
+        account = emailAccount;
+      }
+    }
+
+    const schoolId = String(account.school_id || "").trim();
+    const role = String(account.role || "").trim();
+    if (!schoolId || !role || account.verified !== true || account.clerk_user_id !== auth.userId) {
+      return res.status(403).json({
+        error: "Xiriirka akoonka lama xaqiijin. La xiriir maamulka dugsiga."
+      });
+    }
+
+    let appUser: any = {
+      email,
+      role,
+      schoolId,
+      name: [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") || undefined
+    };
+
+    if (role.toLowerCase() === "teacher") {
+      if (!account.teacher_id) {
+        return res.status(403).json({
+          error: "Akoonka macallinka kuma xirna diiwaanka macallinka. La xiriir maamulka."
+        });
+      }
+
+      const { data: teacher, error: teacherError } = await supabase
+        .from("dugsiga_teachers")
+        .select("id, school_id, name, status, assigned_classes, assigned_subjects")
+        .eq("id", account.teacher_id)
+        .eq("school_id", schoolId)
+        .maybeSingle();
+
+      if (teacherError) {
+        return res.status(503).json({
+          error: "Xogta macallinka lama hubin karin hadda. Fadlan mar kale isku day.",
+          code: "DATABASE_UNAVAILABLE"
+        });
+      }
+      if (!teacher) {
+        return res.status(403).json({ error: "Diiwaanka macallinka lama helin." });
+      }
+
+      const teacherStatus = String(teacher.status || "").trim().toUpperCase();
+      if (["DEACTIVATED", "INACTIVE", "INVITED"].includes(teacherStatus)) {
+        return res.status(403).json({
+          error: teacherStatus === "INVITED"
+            ? "Akoonka macallinka weli lama dhaqaajin."
+            : "Akoonka macallinka waa la hakiyey. La xiriir maamulka dugsiga."
+        });
+      }
+
+      appUser = {
+        ...appUser,
+        name: teacher.name || appUser.name,
+        teacherId: teacher.id,
+        assignedClasses: Array.isArray(teacher.assigned_classes) ? teacher.assigned_classes : [],
+        assignedSubjects: Array.isArray(teacher.assigned_subjects) ? teacher.assigned_subjects : []
+      };
+    }
+
+    const appSessionToken = createSessionToken(appUser);
+    setSessionCookie(req, res, appSessionToken);
+    clearAuthRateLimit(`clerk-link:ip:${req.ip || "unknown"}`);
+
+    return res.json({
+      success: true,
+      provider: "clerk",
+      user: appUser,
+      message: "Aqoonsiga Clerk waxaa lagu xiray akoonka Quantora."
+    });
+  } catch (error: any) {
+    console.error(
+      "Clerk account linking failed:",
+      String(error?.message || error).slice(0, 180)
+    );
+    return res.status(503).json({
+      error: "Isku-xirka Clerk iyo akoonka Quantora wuu fashilmay. Fadlan mar kale isku day.",
+      code: "CLERK_LINK_FAILED"
+    });
+  }
 });
 
 app.post("/api/auth/login", async (req, res) => {

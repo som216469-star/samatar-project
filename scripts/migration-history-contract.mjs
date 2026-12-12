@@ -57,7 +57,13 @@ for (const file of recordedRemoteMigrations) {
 }
 
 const pendingFinanceMigration = "20261021173729_atomic_finance_transactions.sql";
+const pendingClerkIdentityMigration = "20261212190000_link_clerk_identity_to_school_accounts.sql";
 assert.ok(sqlFiles.includes(pendingFinanceMigration), "Atomic finance migration is missing.");
+assert.ok(sqlFiles.includes(pendingClerkIdentityMigration), "Clerk identity mapping migration is missing.");
+assert.ok(
+  Number(pendingClerkIdentityMigration.slice(0, 14)) > Number(pendingFinanceMigration.slice(0, 14)),
+  "The Clerk identity mapping migration must follow the staged finance migration."
+);
 const timestamps = sqlFiles.map((file) => file.slice(0, 14));
 assert.equal(new Set(timestamps).size, timestamps.length, "Migration timestamps must be unique.");
 assert.ok(
