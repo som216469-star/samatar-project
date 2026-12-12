@@ -24,8 +24,8 @@ assert.match(poc, /<ClerkProvider/);
 assert.match(poc, /<SignIn/);
 assert.match(poc, /<SignUp/);
 assert.match(poc, /href="\/auth-poc\/sign-up"/, 'A visible direct sign-up link must be available');
-assert.match(poc, /<SignUp[\\s\\S]*?routing="hash"/, 'React SPA sign-up must use Clerk hash routing');
-assert.match(poc, /<SignIn[\\s\\S]*?routing="hash"/, 'React SPA sign-in must use Clerk hash routing');
+assert.ok(poc.includes('<SignUp\\n                      routing="hash"'), 'React SPA sign-up must use Clerk hash routing');
+assert.ok(poc.includes('<SignIn\\n                      routing="hash"'), 'React SPA sign-in must use Clerk hash routing');
 assert.match(poc, /\/api\/auth\/clerk-poc\/verify/);
 assert.doesNotMatch(poc, /CLERK_SECRET_KEY|sk_test_/i, 'Server secret must never enter browser source');
 
