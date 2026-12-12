@@ -83,7 +83,7 @@ jobs:
       # Commit semver-safe lockfile upgrades only to this owned review branch.
       # The token is exposed solely to this final push step; test/build steps do not receive it.
       - name: Commit audited dependency fixes to this review branch
-        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/quantora-auth-token-and-ci-20261212' && steps.production_smoke.outcome == 'success' }}
+        if: ${{ always() && github.ref_name == 'fix/quantora-auth-token-and-ci-20261212' && steps.production_smoke.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
