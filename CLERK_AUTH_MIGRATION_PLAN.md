@@ -146,7 +146,7 @@ The current Phase 2 branch adds a web-only, feature-flagged route at `/auth-poc`
 - The POC returns a Clerk subject/session identifier for test visibility only; it does not grant access to Supabase, school records, or Quantora roles.
 - The old `/api/auth/login`, signup, profile, logout, teacher activation, custom sessions, and Capacitor secure-storage path remain unchanged.
 - Enable locally with both `VITE_CLERK_AUTH_POC_ENABLED=true` and `CLERK_AUTH_POC_ENABLED=true`; keep both false on production until the POC is reviewed.
-- Phase 2 acceptance is still pending dependency lock regeneration, CI, and browser tests.
+- npm and Bun dependency lockfiles have been regenerated. Phase 2 acceptance remains pending the current CI checks and browser tests.
 
 ## Required Clerk setup before Phase 2
 
