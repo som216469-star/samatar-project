@@ -40,7 +40,7 @@ assert.match(poc, /href="\/auth-poc\/sign-up"/, 'A visible Clerk identity sign-u
 assert.match(poc, /\/api\/auth\/clerk-poc\/connect/);
 assert.match(poc, /connectionError &&/);
 assert.match(poc, /Dashboard-ka lama furin/);
-assert.match(poc, /HTTP \\${response.status}/);
+assert.match(poc, /HTTP \$\{response\.status\}/);
 assert.match(poc, /href="\/login"/);
 assert.match(poc, /signInUrl="\/login"/);
 assert.match(poc, /signUpUrl="\/auth-poc\/sign-up"/);
