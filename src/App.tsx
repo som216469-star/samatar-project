@@ -55,6 +55,9 @@ import { saveAuthSession, clearAuthSession, restoreAuthToken } from './lib/authS
 
 // The public marketing landing page belongs to the browser website, not the native app.
 const isMobileBuild = import.meta.env.MODE === 'mobile';
+const clerkWebAuthEnabled =
+  !isMobileBuild &&
+  String(import.meta.env.VITE_CLERK_AUTH_POC_ENABLED || '').trim().toLowerCase() === 'true';
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -199,6 +202,11 @@ export default function App() {
     void apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
     clearAuthSession();
     setUser(null);
+    if (clerkWebAuthEnabled) {
+      // End both the Quantora API session and the Clerk browser session on web.
+      window.location.assign('/auth-poc/sign-out');
+      return;
+    }
     const homeRoute = isMobileBuild ? 'login' : 'landing';
     setPublicRoute(homeRoute);
     window.history.pushState({}, '', isMobileBuild ? '/login' : '/');
@@ -261,6 +269,12 @@ export default function App() {
       const payload = await res.json();
       if (!res.ok) {
         setAuthError(payload.error || 'Authentication failed');
+      } else if (clerkWebAuthEnabled && publicRoute === 'signup') {
+        // Preserve the original Quantora school/Admin provisioning and password so
+        // the same account can still use the native app; then create/link its Clerk identity.
+        setPassword('');
+        showToast('Akoonka dugsiga waa la sameeyay. Hadda samee aqoonsiga gelitaanka.', 'success');
+        window.location.assign('/auth-poc/sign-up');
       } else if (import.meta.env.MODE === 'mobile' && publicRoute === 'signup') {
         // Signup creates the account but deliberately does not create a native session.
         // Ask the user to sign in so the API can issue a device bearer token securely.
@@ -305,6 +319,9 @@ export default function App() {
         onNavigate={(route) => {
           if (route === 'dashboard' && user) {
             navigateWorkspace('overview');
+          } else if (clerkWebAuthEnabled && route === 'login') {
+            // Force a document navigation so main.tsx mounts Clerk on the web login route.
+            window.location.assign('/login');
           } else {
             const nextRoute = route === 'signup' ? 'signup' : 'login';
             setPublicRoute(nextRoute);
@@ -323,11 +340,19 @@ export default function App() {
         token={token}
         onActivatedSuccess={(activatedEmail) => {
           setEmail(activatedEmail);
+          showToast('Akoonkaaga waa la furay! Fadlan halkan ka gal.', 'success');
+          if (clerkWebAuthEnabled) {
+            window.location.assign('/login');
+            return;
+          }
           setPublicRoute('login');
           window.history.pushState({}, '', '/login');
-          showToast('Akoonkaaga waa la furay! Fadlan halkan ka gal.', 'success');
         }}
         onGoToLogin={() => {
+          if (clerkWebAuthEnabled) {
+            window.location.assign('/login');
+            return;
+          }
           setPublicRoute('login');
           window.history.pushState({}, '', '/login');
         }}
@@ -341,6 +366,10 @@ export default function App() {
         authView={publicRoute === 'signup' ? 'signup' : 'login'}
         onSwitchAuthView={(view) => {
           setAuthError('');
+          if (clerkWebAuthEnabled && view === 'login') {
+            window.location.assign('/login');
+            return;
+          }
           setPublicRoute(view);
           window.history.pushState({}, '', `/${view}`);
         }}

@@ -9,9 +9,13 @@ const clerkPocEnabled =
   import.meta.env.MODE !== 'mobile' &&
   String(import.meta.env.VITE_CLERK_AUTH_POC_ENABLED || '').trim().toLowerCase() === 'true';
 const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/';
-const isClerkPocPath =
-  normalizedPath === '/auth-poc' || normalizedPath.startsWith('/auth-poc/');
-// The Clerk POC is web-only. Keep its SDK out of the native bundle entirely.
+const isClerkWebAuthPath = [
+  '/login',
+  '/auth-poc',
+  '/auth-poc/sign-up',
+  '/auth-poc/sign-out'
+].includes(normalizedPath);
+// Clerk web authentication is isolated from native builds; Capacitor keeps its existing auth flow.
 const ClerkAuthPOCPage = isMobileBuild
   ? null
   : lazy(() =>
@@ -63,7 +67,7 @@ function QuantoraNativeLaunchCover() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {ClerkAuthPOCPage && clerkPocEnabled && isClerkPocPath ? (
+    {ClerkAuthPOCPage && clerkPocEnabled && isClerkWebAuthPath ? (
       <Suspense
         fallback={
           <div className="min-h-screen grid place-items-center bg-[var(--color-bg)] text-sm text-[var(--color-text-secondary)]">

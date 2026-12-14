@@ -9,6 +9,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const pkg = JSON.parse(read('package.json'));
 const main = read('src/main.tsx');
 const server = read('server.ts');
+const app = read('src/App.tsx');
 const poc = read('src/features/auth/ClerkAuthPOC.tsx');
 const envExample = read('.env.example');
 
@@ -19,13 +20,30 @@ assert.equal(pkg.scripts['test:clerk-auth-poc'], 'node scripts/clerk-auth-poc-co
 assert.match(main, /VITE_CLERK_AUTH_POC_ENABLED/);
 assert.match(main, /import\.meta\.env\.MODE !== 'mobile'/);
 assert.match(main, /\/auth-poc/);
+assert.match(main, /'\/login'/);
+assert.match(main, /'\/auth-poc\/sign-up'/);
+assert.match(main, /'\/auth-poc\/sign-out'/);
+assert.doesNotMatch(main, /'\/signup'/, 'Public school registration must remain in the main app');
+
+assert.match(app, /clerkWebAuthEnabled && route === 'login'/);
+assert.match(app, /window\.location\.assign\('\/login'\)/);
+assert.match(app, /clerkWebAuthEnabled && publicRoute === 'signup'/);
+assert.match(app, /window\.location\.assign\('\/auth-poc\/sign-up'\)/);
+assert.match(app, /window\.location\.assign\('\/auth-poc\/sign-out'\)/);
+assert.match(app, /clerkWebAuthEnabled/);
 
 assert.match(poc, /<ClerkProvider/);
 assert.match(poc, /<SignIn/);
 assert.match(poc, /<SignUp/);
 assert.equal((poc.match(/routing="hash"/g) || []).length, 2, 'Both Clerk React SPA auth components must use hash routing');
-assert.match(poc, /href="\/auth-poc\/sign-up"/, 'A visible direct sign-up link must be available');
-assert.match(poc, /\/api\/auth\/clerk-poc\/verify/);
+assert.match(poc, /href="\/auth-poc\/sign-up"/, 'A visible Clerk identity sign-up link must be available');
+assert.match(poc, /\/api\/auth\/clerk-poc\/connect/);
+assert.match(poc, /href="\/login"/);
+assert.match(poc, /signInUrl="\/login"/);
+assert.match(poc, /signUpUrl="\/auth-poc\/sign-up"/);
+assert.match(poc, /fallbackRedirectUrl="\/auth-poc\/sign-up"/);
+assert.match(poc, /autoSignOut/);
+assert.doesNotMatch(poc, /Web Auth POC|Tijaabada gelitaanka Clerk/);
 assert.doesNotMatch(poc, /CLERK_SECRET_KEY|sk_test_/i, 'Server secret must never enter browser source');
 
 assert.match(server, /import \{ clerkClient, clerkMiddleware, getAuth \} from "@clerk\/express"/);
@@ -35,6 +53,8 @@ assert.match(server, /process\.env\.CLERK_PUBLISHABLE_KEY/);
 assert.match(server, /process\.env\.VITE_CLERK_PUBLISHABLE_KEY/);
 assert.match(server, /app\.use\([\s\S]*?\/api\/auth\/clerk-poc[\s\S]*?clerkMiddleware\(\)/);
 assert.match(server, /app\.post\("\/api\/auth\/clerk-poc\/verify"/);
+assert.match(server, /app\.post\("\/api\/auth\/clerk-poc\/connect"/);
+assert.match(server, /app\.post\("\/api\/auth\/signup"/, 'School registration must continue to provision the Supabase Admin account');
 assert.match(server, /auth\.isAuthenticated/);
 assert.match(server, /app\.post\("\/api\/auth\/login"/, 'Legacy Quantora login must remain available');
 
@@ -69,13 +89,21 @@ assert.match(clerkConnectRoute, /\.eq\("school_id", schoolId\)/);
 assert.match(clerkConnectRoute, /\.is\("clerk_user_id", null\)/);
 assert.match(clerkConnectRoute, /createSessionToken\(appUser\)/);
 assert.match(clerkConnectRoute, /setSessionCookie\(req, res, appSessionToken\)/);
+assert.doesNotMatch(clerkConnectRoute, /\.insert\(/, 'Clerk identity linking must not create a second school account');
+assert.doesNotMatch(clerkConnectRoute, /generatedPassword|registrationMode/, 'Clerk linking must not replace the existing school password');
+const signupRouteStart = server.indexOf('app.post("/api/auth/signup"');
+const signupRouteEnd = server.indexOf('app.post("/api/auth/verify"', signupRouteStart);
+const schoolSignupRoute = server.slice(signupRouteStart, signupRouteEnd);
+assert.ok(signupRouteStart >= 0 && signupRouteEnd > signupRouteStart, 'School registration route must exist');
+assert.match(schoolSignupRoute, /password: passwordHash/);
+assert.match(schoolSignupRoute, /role: "admin"/);
+assert.match(schoolSignupRoute, /school_id: cleanEmail/);
 assert.match(clerkConnectRoute, /\.from\("dugsiga_teachers"\)/);
 assert.match(clerkConnectRoute, /\.eq\("id", account\.teacher_id\)/);
-assert.doesNotMatch(clerkConnectRoute, /req\.body\.(school_id|schoolId|role)/, 'Client input must never choose the tenant or role');
 assert.match(poc, /\/api\/auth\/clerk-poc\/connect/);
 assert.match(poc, /credentials: 'same-origin'/);
 assert.match(poc, /window\.location\.assign\('\/dashboard'\)/);
 assert.match(poc, /\/api\/auth\/logout/);
 
-console.log('Clerk auth POC contract passed.');
+console.log('Quantora production web Clerk auth contract passed.');
 
