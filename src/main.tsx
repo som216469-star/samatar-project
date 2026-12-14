@@ -11,7 +11,6 @@ const clerkPocEnabled =
 const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/';
 const isClerkWebAuthPath = [
   '/login',
-  '/signup',
   '/auth-poc',
   '/auth-poc/sign-up',
   '/auth-poc/sign-out'
