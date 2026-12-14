@@ -9,8 +9,13 @@ const clerkPocEnabled =
   import.meta.env.MODE !== 'mobile' &&
   String(import.meta.env.VITE_CLERK_AUTH_POC_ENABLED || '').trim().toLowerCase() === 'true';
 const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/';
-const isClerkPocPath =
-  normalizedPath === '/auth-poc' || normalizedPath.startsWith('/auth-poc/');
+const isClerkWebAuthPath = [
+  '/login',
+  '/signup',
+  '/auth-poc',
+  '/auth-poc/sign-up',
+  '/auth-poc/sign-out'
+].includes(normalizedPath);
 // The Clerk POC is web-only. Keep its SDK out of the native bundle entirely.
 const ClerkAuthPOCPage = isMobileBuild
   ? null
@@ -63,7 +68,7 @@ function QuantoraNativeLaunchCover() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {ClerkAuthPOCPage && clerkPocEnabled && isClerkPocPath ? (
+    {ClerkAuthPOCPage && clerkPocEnabled && isClerkWebAuthPath ? (
       <Suspense
         fallback={
           <div className="min-h-screen grid place-items-center bg-[var(--color-bg)] text-sm text-[var(--color-text-secondary)]">
