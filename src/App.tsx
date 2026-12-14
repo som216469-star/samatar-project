@@ -366,6 +366,10 @@ export default function App() {
         authView={publicRoute === 'signup' ? 'signup' : 'login'}
         onSwitchAuthView={(view) => {
           setAuthError('');
+          if (clerkWebAuthEnabled && view === 'login') {
+            window.location.assign('/login');
+            return;
+          }
           setPublicRoute(view);
           window.history.pushState({}, '', `/${view}`);
         }}
