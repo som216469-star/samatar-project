@@ -50,12 +50,8 @@ function ClerkAuthPOCContent({
 
       const response = await fetch('/api/auth/clerk-poc/connect', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify({ mode: signUpRoute ? 'signup' : 'login' })
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin'
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || payload.success !== true) {
@@ -133,10 +129,10 @@ function ClerkAuthPOCContent({
 
         <div className="flex items-center gap-2 shrink-0">
           <a
-            href="/signup"
+            href="/auth-poc/sign-up"
             className="inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-brand)] px-3 py-2 text-xs font-bold text-[var(--color-text-inverse)] hover:bg-[var(--color-brand-hover)] transition"
           >
-            Samee akoon · Sign Up
+            Samee aqoonsi gelitaan
           </a>
           <a
             href="/"
@@ -283,7 +279,7 @@ function ClerkAuthPOCContent({
                     Sign In
                   </a>
                   <a
-                    href="/signup"
+                    href="/auth-poc/sign-up"
                     aria-current={signUpRoute ? 'page' : undefined}
                     className={`inline-flex items-center justify-center rounded-[var(--radius-sm)] px-3 py-3 text-sm font-bold border transition ${
                       signUpRoute
@@ -291,7 +287,7 @@ function ClerkAuthPOCContent({
                         : 'border-[var(--color-brand)] bg-[var(--color-brand)] text-[var(--color-text-inverse)] hover:bg-[var(--color-brand-hover)]'
                     }`}
                   >
-                    Samee akoon · Sign Up
+                    Samee aqoonsi gelitaan
                   </a>
                 </nav>
 
@@ -313,14 +309,14 @@ function ClerkAuthPOCContent({
                   ) : (
                     <SignIn
                       routing="hash"
-                      signUpUrl="/signup"
+                      signUpUrl="/auth-poc/sign-up"
                       fallbackRedirectUrl="/login"
                     />
                   )}
                 </div>
 
                 <p className="mt-4 max-w-md text-center text-xs leading-relaxed text-[var(--color-text-muted)]">
-                  Aqoonsiga Clerk wuxuu ku xirmi karaa oo keliya akoon Quantora oo hore u jiray oo leh email la xaqiijiyey.
+                  Aqoonsigan waxaa lagu xiraa akoon Quantora oo hore u jiray. Diiwaangelinta dugsi cusub ka bilow bogga Quantora Home.
                 </p>
               </section>
             </div>
@@ -400,9 +396,9 @@ export function ClerkAuthPOCPage() {
       routerPush={routerPush}
       routerReplace={routerReplace}
       signInUrl="/login"
-      signUpUrl="/signup"
+      signUpUrl="/auth-poc/sign-up"
       signInFallbackRedirectUrl="/login"
-      signUpFallbackRedirectUrl="/signup"
+      signUpFallbackRedirectUrl="/auth-poc/sign-up"
       afterSignOutUrl="/"
       appearance={{
         variables: {
