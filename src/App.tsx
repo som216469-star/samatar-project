@@ -269,6 +269,12 @@ export default function App() {
       const payload = await res.json();
       if (!res.ok) {
         setAuthError(payload.error || 'Authentication failed');
+      } else if (clerkWebAuthEnabled && publicRoute === 'signup') {
+        // Preserve the original Quantora school/Admin provisioning and password so
+        // the same account can still use the native app; then create/link its Clerk identity.
+        setPassword('');
+        showToast('Akoonka dugsiga waa la sameeyay. Hadda samee aqoonsiga gelitaanka.', 'success');
+        window.location.assign('/auth-poc/sign-up');
       } else if (import.meta.env.MODE === 'mobile' && publicRoute === 'signup') {
         // Signup creates the account but deliberately does not create a native session.
         // Ask the user to sign in so the API can issue a device bearer token securely.
@@ -313,9 +319,9 @@ export default function App() {
         onNavigate={(route) => {
           if (route === 'dashboard' && user) {
             navigateWorkspace('overview');
-          } else if (clerkWebAuthEnabled) {
-            // Force a document navigation so main.tsx mounts Clerk on the auth route.
-            window.location.assign(route === 'signup' ? '/signup' : '/login');
+          } else if (clerkWebAuthEnabled && route === 'login') {
+            // Force a document navigation so main.tsx mounts Clerk on the web login route.
+            window.location.assign('/login');
           } else {
             const nextRoute = route === 'signup' ? 'signup' : 'login';
             setPublicRoute(nextRoute);
