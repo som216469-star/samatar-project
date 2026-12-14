@@ -77,6 +77,12 @@ const clerkConnectEnd = server.indexOf('app.post("/api/auth/login"', clerkConnec
 const clerkConnectRoute = server.slice(clerkConnectStart, clerkConnectEnd);
 assert.ok(clerkConnectStart >= 0 && clerkConnectEnd > clerkConnectStart, 'Clerk account-link route must exist');
 assert.match(clerkConnectRoute, /clerkClient\.users\.getUser\(auth\.userId\)/);
+assert.match(clerkConnectRoute, /registrationMode !== "signup"/);
+assert.match(clerkConnectRoute, /hashPassword\(generatedPassword\)/);
+assert.match(clerkConnectRoute, /role: "admin"/);
+assert.match(clerkConnectRoute, /clerk_user_id: auth\.userId/);
+assert.match(poc, /body: JSON\.stringify\(\{ mode: signUpRoute \? 'signup' : 'login' \}\)/);
+assert.match(poc, /fallbackRedirectUrl="\/signup"/);
 assert.match(clerkConnectRoute, /primaryEmailAddressId/);
 assert.match(clerkConnectRoute, /verification\?\.status !== "verified"/);
 assert.match(clerkConnectRoute, /\.eq\("email", email\)/);
