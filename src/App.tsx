@@ -334,11 +334,19 @@ export default function App() {
         token={token}
         onActivatedSuccess={(activatedEmail) => {
           setEmail(activatedEmail);
+          showToast('Akoonkaaga waa la furay! Fadlan halkan ka gal.', 'success');
+          if (clerkWebAuthEnabled) {
+            window.location.assign('/login');
+            return;
+          }
           setPublicRoute('login');
           window.history.pushState({}, '', '/login');
-          showToast('Akoonkaaga waa la furay! Fadlan halkan ka gal.', 'success');
         }}
         onGoToLogin={() => {
+          if (clerkWebAuthEnabled) {
+            window.location.assign('/login');
+            return;
+          }
           setPublicRoute('login');
           window.history.pushState({}, '', '/login');
         }}
