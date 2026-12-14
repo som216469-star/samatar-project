@@ -16,7 +16,7 @@ const isClerkWebAuthPath = [
   '/auth-poc/sign-up',
   '/auth-poc/sign-out'
 ].includes(normalizedPath);
-// The Clerk POC is web-only. Keep its SDK out of the native bundle entirely.
+// Clerk web authentication is isolated from native builds; Capacitor keeps its existing auth flow.
 const ClerkAuthPOCPage = isMobileBuild
   ? null
   : lazy(() =>
