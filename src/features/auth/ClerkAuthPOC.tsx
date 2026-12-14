@@ -50,8 +50,12 @@ function ClerkAuthPOCContent({
 
       const response = await fetch('/api/auth/clerk-poc/connect', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: 'same-origin'
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({ mode: signUpRoute ? 'signup' : 'login' })
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || payload.success !== true) {
@@ -218,7 +222,7 @@ function ClerkAuthPOCContent({
                     className="flex-1 inline-flex items-center justify-center gap-2 rounded-[var(--radius-sm)] bg-[var(--color-brand)] px-4 py-3 text-sm font-semibold text-[var(--color-text-inverse)] hover:bg-[var(--color-brand-hover)] transition disabled:cursor-wait disabled:opacity-60 cursor-pointer"
                   >
                     {connecting && <Loader2 className="w-4 h-4 animate-spin" />}
-                    <span>{connecting ? 'Quantora waa lagu xiriirinayaa...' : 'Ku sii wad Quantora'}</span>
+                    <span>{connecting ? 'Quantora waa lagu xiriirinayaa...' : signUpRoute ? 'Diiwaangeli akoonka Quantora' : 'Ku sii wad Quantora'}</span>
                   </button>
                 ) : (
                   <p className="flex-1 rounded-[var(--radius-sm)] border border-[var(--color-warning-border)] bg-[var(--color-surface-muted)] p-3 text-xs text-[var(--color-text-secondary)]">
@@ -304,7 +308,7 @@ function ClerkAuthPOCContent({
                     <SignUp
                       routing="hash"
                       signInUrl="/login"
-                      fallbackRedirectUrl="/login"
+                      fallbackRedirectUrl="/signup"
                     />
                   ) : (
                     <SignIn
