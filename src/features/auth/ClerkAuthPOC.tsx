@@ -346,7 +346,6 @@ export function ClerkAuthPOCPage() {
       const nextNormalized = normalizePath(resolved.pathname);
       const allowedAuthPaths = [
         '/login',
-        '/signup',
         '/auth-poc',
         '/auth-poc/sign-up',
         '/auth-poc/sign-out'
@@ -374,7 +373,7 @@ export function ClerkAuthPOCPage() {
   const routerPush = useCallback((to: string) => navigateWithMode(to, false), [navigateWithMode]);
   const routerReplace = useCallback((to: string) => navigateWithMode(to, true), [navigateWithMode]);
 
-  const signUpRoute = pathname === '/signup' || pathname === '/auth-poc/sign-up';
+  const signUpRoute = pathname === '/auth-poc/sign-up';
   const signOutRoute = pathname === '/auth-poc/sign-out';
 
   if (!publishableKey) {
