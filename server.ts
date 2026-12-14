@@ -2525,11 +2525,6 @@ app.post("/api/auth/clerk-poc/connect", async (req, res) => {
     return res.status(401).json({ error: "Marka hore ku gal Clerk." });
   }
 
-  const registrationMode = String(req.body?.mode || "login").trim().toLowerCase();
-  if (registrationMode !== "login" && registrationMode !== "signup") {
-    return res.status(400).json({ error: "Nooca galitaanka lama aqoonsan." });
-  }
-
   if (!supabase || useLocalFallback) {
     return res.status(503).json({
       error: "Kaydka Supabase lama heli karo. Akoonka lama xiriirin.",
@@ -2617,49 +2612,10 @@ app.post("/api/auth/clerk-poc/connect", async (req, res) => {
       }
 
       if (!emailAccount) {
-        if (registrationMode !== "signup") {
-          return res.status(403).json({
-            error: "Email-kan laguma hayo akoon Quantora oo hore loo sameeyey. Isticmaal Sign Up si aad u diiwaangeliso dugsiga."
-          });
-        }
-
-        // Public web sign-up creates only an Admin tenant. The password is random and
-        // never exposed: Clerk is the sole web identity provider for this new account.
-        const generatedPassword = crypto.randomBytes(32).toString("base64url");
-        const generatedPasswordHash = await hashPassword(generatedPassword);
-        const { data: createdAccount, error: createAccountError } = await supabase
-          .from("dugsiga_users")
-          .insert([{
-            email,
-            password: generatedPasswordHash,
-            verified: true,
-            role: "admin",
-            school_id: email,
-            clerk_user_id: auth.userId
-          }])
-          .select(selectedColumns)
-          .maybeSingle();
-
-        if (createAccountError || !createdAccount) {
-          if (createAccountError?.code === "23505") {
-            return res.status(409).json({
-              error: "Email-kan hadda ayaa la diiwaangeliyey. Dib u gal adigoo isticmaalaya Sign In."
-            });
-          }
-          if (isMissingClerkMappingColumn(createAccountError)) {
-            return res.status(503).json({
-              error: "Supabase wali diyaar uma aha isku-xirka Clerk. Migration-ka clerk_user_id weli lama darin.",
-              code: "CLERK_SCHEMA_NOT_READY"
-            });
-          }
-          return res.status(503).json({
-            error: "Akoonka Quantora lama abuuri karin hadda. Fadlan mar kale isku day.",
-            code: "DATABASE_UNAVAILABLE"
-          });
-        }
-
-        account = createdAccount;
-      } else {
+        return res.status(403).json({
+          error: "Email-kan laguma hayo akoon Quantora oo hore loo sameeyey. La xiriir maamulka dugsiga."
+        });
+      }
 
       if (emailAccount.verified !== true) {
         return res.status(403).json({
@@ -2730,7 +2686,6 @@ app.post("/api/auth/clerk-poc/connect", async (req, res) => {
         }
       } else {
         account = emailAccount;
-      }
       }
     }
 
