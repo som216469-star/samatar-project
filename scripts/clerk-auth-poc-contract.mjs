@@ -32,7 +32,7 @@ assert.match(poc, /<ClerkProvider/);
 assert.match(poc, /<SignIn/);
 assert.match(poc, /<SignUp/);
 assert.equal((poc.match(/routing="hash"/g) || []).length, 2, 'Both Clerk React SPA auth components must use hash routing');
-assert.match(poc, /href="\/auth-poc\/sign-up"/, 'A visible direct sign-up link must be available');
+assert.match(poc, /href="\/signup"/, 'A visible direct production sign-up link must be available');
 assert.match(poc, /\/api\/auth\/clerk-poc\/connect/);
 assert.match(poc, /href="\/login"/);
 assert.match(poc, /href="\/signup"/);
