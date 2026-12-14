@@ -304,7 +304,7 @@ function ClerkAuthPOCContent({
                     <SignUp
                       routing="hash"
                       signInUrl="/login"
-                      fallbackRedirectUrl="/signup"
+                      fallbackRedirectUrl="/auth-poc/sign-up"
                     />
                   ) : (
                     <SignIn
