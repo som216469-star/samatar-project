@@ -55,6 +55,9 @@ import { saveAuthSession, clearAuthSession, restoreAuthToken } from './lib/authS
 
 // The public marketing landing page belongs to the browser website, not the native app.
 const isMobileBuild = import.meta.env.MODE === 'mobile';
+const clerkWebAuthEnabled =
+  !isMobileBuild &&
+  String(import.meta.env.VITE_CLERK_AUTH_POC_ENABLED || '').trim().toLowerCase() === 'true';
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -199,6 +202,11 @@ export default function App() {
     void apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
     clearAuthSession();
     setUser(null);
+    if (clerkWebAuthEnabled) {
+      // End both the Quantora API session and the Clerk browser session on web.
+      window.location.assign('/auth-poc/sign-out');
+      return;
+    }
     const homeRoute = isMobileBuild ? 'login' : 'landing';
     setPublicRoute(homeRoute);
     window.history.pushState({}, '', isMobileBuild ? '/login' : '/');
@@ -305,6 +313,9 @@ export default function App() {
         onNavigate={(route) => {
           if (route === 'dashboard' && user) {
             navigateWorkspace('overview');
+          } else if (clerkWebAuthEnabled) {
+            // Force a document navigation so main.tsx mounts Clerk on the auth route.
+            window.location.assign(route === 'signup' ? '/signup' : '/login');
           } else {
             const nextRoute = route === 'signup' ? 'signup' : 'login';
             setPublicRoute(nextRoute);
