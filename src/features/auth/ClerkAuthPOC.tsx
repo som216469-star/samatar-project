@@ -55,7 +55,11 @@ function ClerkAuthPOCContent({
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || payload.success !== true) {
-        throw new Error(payload.error || 'Clerk lama xiriirin akoonka Quantora.');
+        const serverMessage =
+          typeof payload.error === 'string' && payload.error.trim()
+            ? payload.error.trim()
+            : 'Server-ku ma dhammeystirin isku-xirka akoonka Quantora.';
+        throw new Error(`${serverMessage} (HTTP ${response.status})`);
       }
 
       // The HttpOnly Quantora session cookie is now set; let the main app hydrate it.
@@ -235,6 +239,20 @@ function ClerkAuthPOCContent({
                   <span>{signingOut ? 'Waa la baxayaa...' : 'Ka bax'}</span>
                 </button>
               </div>
+
+              {connectionError && (
+                <div
+                  role="alert"
+                  aria-live="assertive"
+                  className="mt-4 rounded-[var(--radius-sm)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--color-danger)]"
+                >
+                  <p className="font-semibold">Dashboard-ka lama furin</p>
+                  <p className="mt-1 break-words">{connectionError}</p>
+                  <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                    Xogta dugsiga lama beddelin. Sax fariintan ka dib mar kale isku day.
+                  </p>
+                </div>
+              )}
 
               {signOutError && (
                 <div
